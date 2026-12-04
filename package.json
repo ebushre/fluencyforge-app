@@ -1,0 +1,17 @@
+{
+  "name": "fluencyforge-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FluencyForge: IELTS and IBA MBA English fluency trainer (Android)",
+  "scripts": {},
+  "dependencies": {
+    "@capacitor/android": "^8.3.7",
+    "@capacitor/core": "^8.3.7",
+    "@capacitor/preferences": "^8.0.0",
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor-community/text-to-speech": "^8.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.3.7"
+  }
+}
