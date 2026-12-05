@@ -8,13 +8,14 @@ window.FF_STANDALONE = true;
   const cap = window.capacitorExports;
   const reg = n => { try { return cap && cap.registerPlugin(n); } catch (e) { return null; } };
   const SR = reg('SpeechRecognition'), TTS = reg('TextToSpeech'), PREF = reg('Preferences');
+  const HTTP = (cap && cap.CapacitorHttp) || reg('CapacitorHttp');
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
   /* ---------- Gemini ---------- */
   const MODELS = ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite'];
   const getKey = () => (lsGet('ff-gkey') || '').trim();
-  async function gemini(prompt) {
+  async function gemini(prompt, opts) {
     const key = getKey(); if (!key) throw {code: 'no_key'};
     const input = Array.isArray(prompt) ? prompt.map(m => m.content).join('\n\n') : String(prompt);
     const saved = lsGet('ff-gmodel');
@@ -25,7 +26,7 @@ window.FF_STANDALONE = true;
       try {
         res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', {
           method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
-          body: JSON.stringify({contents: [{role: 'user', parts: [{text: input}]}], generationConfig: {responseMimeType: 'application/json', temperature: 0.9}})
+          body: JSON.stringify(opts && opts.search ? {contents: [{role: 'user', parts: [{text: input}]}], tools: [{google_search: {}}], generationConfig: {temperature: 0.3}} : {contents: [{role: 'user', parts: [{text: input}]}], generationConfig: {responseMimeType: 'application/json', temperature: 0.9}})
         });
       } catch (e) { throw {code: 'offline', message: 'No internet connection'}; }
       if (res.status === 404) { lastErr = {code: 'no_model'}; continue; }
@@ -119,6 +120,13 @@ window.FF_STANDALONE = true;
     name: 'android',
     getKey, setKey: k => lsSet('ff-gkey', String(k || '').trim()),
     model: () => lsGet('ff-gmodel') || MODELS[0],
+    /* download a web page or RSS feed natively (no browser CORS limits) */
+    getText: async url => {
+      if (HTTP && HTTP.request) { const r = await HTTP.request({url, method: 'GET', responseType: 'text', headers: {'User-Agent': 'Mozilla/5.0 (Android) FluencyForge', 'Accept': 'application/rss+xml, application/xml, text/xml, */*'}, connectTimeout: 15000, readTimeout: 15000}); if (r.status >= 200 && r.status < 300) return typeof r.data === 'string' ? r.data : JSON.stringify(r.data); throw {code: 'http', status: r.status}; }
+      const r = await fetch(url); if (!r.ok) throw {code: 'http', status: r.status}; return r.text();
+    },
+    /* Gemini with Google Search (fallback when feeds fail) */
+    search: async prompt => { const r = await gemini(prompt, {search: true}); const t = r.text; const a = t.search(/[\[{]/), b = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']')); return JSON.parse(t.slice(a, b + 1)); },
     test: async () => { const r = await gemini('Reply with ONLY this JSON: {"ok":true}'); return JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1)).ok === true; }
   };
   window.claude = {

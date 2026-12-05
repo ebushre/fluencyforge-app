@@ -72,7 +72,7 @@ async function initCaps() {
     else if (S.xp > 0) pushDb();
     await hLoadDb(ref);
   } catch (e) {}
-  finally { try { if (!CAP.sample) CAP.sample = await claude.use('sample'); } catch (e) {} prepDaily(); }
+  finally { try { if (!CAP.sample) CAP.sample = await claude.use('sample'); } catch (e) {} prepDaily(); prepNews(); }
 }
 const DICT = {t: null, on: false};
 function startDict(target) {
@@ -241,6 +241,7 @@ SCR.today = () => {
   <div class="card"><div style="display:flex;gap:16px;align-items:center;margin-bottom:6px"><svg class="ring" viewBox="0 0 84 84"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--g)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - done / 5)}" transform="rotate(-90 42 42)"/><text x="42" y="48" text-anchor="middle" font-family="Sora" font-weight="800" font-size="18" fill="currentColor">${done}/5</text></svg><div><h2>Missions</h2><div class="mut small">${d.xp} XP earned today · ${S.xp} total</div></div></div>
   ${MIS.map(m => `<div class="mission"><span class="tick${d.m[m.k] ? ' done' : ''}">${d.m[m.k] ? '✓' : ''}</span><div class="t"><b>${esc(m.k === 'skill' ? 'Skill of the day: ' + sk[1] : m.t)}</b><span class="small mut">${esc(m.k === 'speak' ? dsLabel() : m.d || 'Changes every day')}</span></div><button class="btn ${d.m[m.k] ? 'ghost' : 'alt'}" data-act="mis" data-arg="${m.k}">${d.m[m.k] ? 'Again' : 'Start'}</button></div>`).join('')}
   </div>
+  ${newsCard()}
   ${freshCard()}
   <div class="card"><div class="sec-h" style="margin-top:0"><h3>Your barrier focus</h3><span class="pill red">${esc(focus[1])}</span></div><p>${esc(focus[2])}</p><button class="btn" data-act="drill" data-arg="${focus[0]}">Start ${esc(focus[1])}</button></div>
   ${wkCard()}
@@ -353,7 +354,7 @@ function wkWordItems() {
     return {q: 'Which word means: “' + w.m + '”', o: [w.w, ...others.slice(0, 3).map(x => x.w)], a: 0, x: w.w + ' (' + w.p + '): ' + w.e, word: w.w};
   });
 }
-const wkSkillItems = () => shuffle([...grammarItems().slice(0, 3), ...G.idiom().slice(0, 2), ...ibaItems(FF.ibaEng, 2), ...ibaItems(FF.math, 2), ...ibaItems(FF.analytical, 1)]);
+const wkSkillItems = () => shuffle([...gkItems((S.gkBank || []).filter(g => g.d >= addDays(today(), -7)), 3), ...grammarItems().slice(0, 3), ...G.idiom().slice(0, 2), ...ibaItems(FF.ibaEng, 2), ...ibaItems(FF.math, 2), ...ibaItems(FF.analytical, 1)]);
 function wkStart() {
   S.wk.cur = {d: today(), words: null, skills: null, wrong: [], band: null, sw: 0}; save();
   startQuiz({title: 'Weekly test · Part 1 of 3: Words', items: wkWordItems(), area: 'weekly', wk: 'words', thenLabel: 'Next: Part 2', then: () => startQuiz({title: 'Weekly test · Part 2 of 3: Grammar, idioms and IBA', items: wkSkillItems(), area: 'weekly', wk: 'skills', thenLabel: 'Next: Part 3 (speaking)', then: wkSpeak}),
@@ -619,7 +620,7 @@ SCR.iba = () => `<div class="card"><div class="hero">${dean(80)}<div><h1>IBA MBA
   <div class="sec-h"><h3>Maths & Analytical</h3></div><div class="grid">
   ${tile('labopen', 'AI', 'Maths lab', 'New AI questions by topic, weak topics first', 'math')}${tile('labopen', 'AI', 'Analytical lab', 'Puzzles, logic, critical reasoning', 'analytical')}${tile('iq', '%', 'Maths sprint', 'Percent, ratio, work, speed, probability', 'math')}${tile('iq', 'DS', 'Data sufficiency', 'Is the information enough?', 'ds')}${tile('iq', '?', 'Analytical ability', 'Series, logic, critical reasoning', 'analytical')}</div>
   <div class="sec-h"><h3>Test day</h3></div><div class="grid">
-  ${tile('tab2', '60', 'Full IBA mock (60 min)', 'About 60 questions, score saved', 'mock')}${tile('iq', '30', 'Mini mock (30 min)', '25 mixed questions, timed', 'mock')}${tile('viva', 'Vv', 'Viva with Dean', 'Panel interview practice', '')}${tile('tab2', 'CA', 'Current affairs and news viva', 'Paste a headline, Dean asks about it', 'ca')}${tile('aigen', 'AI', 'Fresh AI questions', 'English, Maths or Analytical', 'iba')}</div>`;
+  ${tile('tab2', '60', 'Full IBA mock (60 min)', 'About 60 questions, score saved', 'mock')}${tile('iq', '30', 'Mini mock (30 min)', '25 mixed questions, timed', 'mock')}${tile('viva', 'Vv', 'Viva with Dean', 'Panel interview practice', '')}${tile('tab2', 'Nw', 'Daily news and GK', 'Today’s Bangladesh and world news, quiz and viva', 'news')}${tile('tab2', 'CA', 'Your own news viva', 'Paste a headline, Dean asks about it', 'ca')}${tile('aigen', 'AI', 'Fresh AI questions', 'English, Maths or Analytical', 'iba')}</div>`;
 SCR.ca = () => `${backBtn('iba')}<div class="card"><h2>Viva on today’s news</h2><p class="mut">Copy a headline or 2–3 lines from a news site (for example The Daily Star or Prothom Alo English) and paste it here. Dean uses only what you paste and asks you a viva question about it.</p><textarea id="news" rows="4" placeholder="Paste a news headline or short summary"></textarea><div class="btns"><button class="btn" data-act="canews">Ask me about this news</button></div></div>
   <div class="card"><h2>Current-affairs prompts</h2><p class="mut">For each one, prepare an ORE answer: Opinion, two Reasons, an Example. Then practise it with Dean or Non-stop 60. Facts change, so check recent news before your viva.</p>${FF.currentAffairs.map(q => `<div class="fix"><div>${esc(q)}</div><div class="btns" style="margin-top:8px"><button class="btn alt" data-act="caspeak" data-arg="${esc(q)}">Practise speaking</button></div></div>`).join('')}</div>`;
 
@@ -679,7 +680,7 @@ Score with the official public band descriptors (for IBA tasks, still use IELTS 
 }
 SCR.progress = () => {
   const days = [...Array(7)].map((_, i) => addDays(today(), i - 6)); const mx = Math.max(50, ...days.map(d => (S.days[d] || {}).xp || 0));
-  const names = {words: 'Vocabulary', iba: 'IBA (all)', math: 'IBA Maths', analytical: 'Analytical', english: 'IBA English', grammar: 'Grammar fixes', reading: 'Reading', listening: 'Listening', level: 'Level-up challenges'};
+  const names = {words: 'Vocabulary', iba: 'IBA (all)', math: 'IBA Maths', analytical: 'Analytical', english: 'IBA English', grammar: 'Grammar fixes', reading: 'Reading', listening: 'Listening', level: 'Level-up challenges', gk: 'News and GK'};
   const rows = Object.entries(S.stats).filter(([, v]) => v.t);
   const lg = S.log.slice(-8);
   const boxes = [1, 2, 3, 4, 5].map(b => Object.values(S.srs).filter(v => v.b === b).length);
@@ -1058,8 +1059,9 @@ Return ONLY JSON: {"type":"bar|line","title":"chart title","unit":"unit for the 
 }
 
 /* ---------- Viva on a news headline ---------- */
-async function caNews() {
-  const t = ($('#news') || {}).value || ''; if (wc(t) < 4) return toast('Paste a headline or a short summary first');
+async function caNews() { return caNewsText(($('#news') || {}).value || ''); }
+async function caNewsText(t) {
+  if (wc(t) < 4) return toast('Paste a headline or a short summary first');
   if (!CAP.sample) return toast(NOAI);
   toast('Dean is reading the news…');
   try {
@@ -1093,6 +1095,94 @@ const wcTarget = {
   idle() {}
 };
 
+/* ================= DAILY NEWS & GENERAL KNOWLEDGE ================= */
+const FEEDS = [
+  ['bd', 'Dhaka Tribune', 'https://www.dhakatribune.com/feed/bangladesh'],
+  ['bd', 'Google News', 'https://news.google.com/rss/search?q=Bangladesh+when:1d&hl=en-BD&gl=BD&ceid=BD:en'],
+  ['biz', 'Dhaka Tribune', 'https://www.dhakatribune.com/feed/business'],
+  ['biz', 'BBC', 'https://feeds.bbci.co.uk/news/business/rss.xml'],
+  ['world', 'BBC', 'https://feeds.bbci.co.uk/news/world/rss.xml'],
+  ['world', 'BBC', 'https://feeds.bbci.co.uk/news/world/asia/rss.xml'],
+  ['world', 'Google News', 'https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-US&gl=US&ceid=US:en']
+];
+const stripHtml = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/\s+/g, ' ').trim();
+function parseFeed(xml, cat, srcName) {
+  const doc = new DOMParser().parseFromString(xml, 'text/xml'), out = [], now = Date.now();
+  doc.querySelectorAll('item').forEach(it => {
+    const g = n => { const e = it.getElementsByTagName(n)[0]; return e ? e.textContent : ''; };
+    let title = stripHtml(g('title')), src = stripHtml(g('source')) || srcName;
+    if (srcName === 'Google News') { const m = title.match(/^(.*) - ([^-]{2,40})$/); if (m) { title = m[1]; src = m[2]; } }
+    const t = Date.parse(g('pubDate')) || now, desc = srcName === 'Google News' ? '' : stripHtml(g('description')).slice(0, 300);
+    if (title && now - t < 40 * 3600e3) out.push({cat, title, desc, src, link: g('link').trim(), t});
+  });
+  return out.slice(0, 15);
+}
+async function fetchHeadlines() {
+  if (!window.FFPlat || !FFPlat.getText) return [];
+  const res = await Promise.all(FEEDS.map(([cat, name, url]) => FFPlat.getText(url).then(x => parseFeed(x, cat, name)).catch(() => [])));
+  const seen = new Set(), all = [];
+  res.flat().sort((a, b) => b.t - a.t).forEach(x => { const k = tkey(x.title).slice(0, 40); if (!seen.has(k)) { seen.add(k); all.push(x); } });
+  const by = c => all.filter(x => x.cat === c);
+  return [...by('bd').slice(0, 14), ...by('world').slice(0, 14), ...by('biz').slice(0, 10)];
+}
+let NW = {busy: false, msg: '', open: null};
+const newsToday = () => S.news && S.news.d === today() ? S.news : null;
+async function prepNews(force) {
+  if (NW.busy || (newsToday() && !force) || !CAP.sample) return;
+  NW.busy = true; NW.msg = 'Downloading today’s headlines…'; if (cur.scr === 'news') render();
+  try {
+    let items = await fetchHeadlines(), via = 'feeds';
+    if (items.length < 8 && SA && FFPlat.search) {
+      NW.msg = 'Searching the news with Google…'; if (cur.scr === 'news') render();
+      const r = await FFPlat.search(`Use Google Search to find today's (${today()}) most important news. Return ONLY a JSON array of up to 30 items: [{"cat":"bd|world|biz","title":"headline","desc":"one factual sentence","src":"news outlet"}]. Include about 12 Bangladesh, 12 world and 6 business/economy items. Only real, current news from reliable outlets.`);
+      items = (Array.isArray(r) ? r : []).filter(x => x && x.title && ['bd', 'world', 'biz'].includes(x.cat)).map(x => ({cat: x.cat, title: String(x.title), desc: String(x.desc || ''), src: String(x.src || ''), link: ''}));
+      via = 'search';
+    }
+    if (items.length < 5) throw {code: 'nonews'};
+    NW.msg = 'Explaining the news in simple English…'; if (cur.scr === 'news') render();
+    const list = items.map((x, i) => `${i}. [${x.cat}] ${x.title}${x.desc ? ' — ' + x.desc : ''} (${x.src})`).join('\n');
+    const r = await ai(`You are a news explainer for ${NM()}, a Bangla-speaking university student in Dhaka preparing for the IBA (Dhaka University) MBA viva and IELTS. Below are today's real headlines (${today()}). Use ONLY the facts in them for the news. Do not invent numbers, names or events. If a headline is unclear, skip it.
+${list}
+Choose the most important stories: 4 Bangladesh, 4 world, 3 business/economy (skip crime, celebrity gossip and sport unless very big). For each story write simple English.
+Also write 5 general-knowledge facts linked to today's stories. These must be stable background knowledge (what an organisation does, where a place is, what an economic term means, a key historical fact, a country's capital or currency). Never state who currently holds an office unless today's headline says it.
+Return ONLY JSON:
+{"bd":[S],"world":[S],"biz":[S],"gk":[{"f":"fact in 1-2 sentences","q":"MCQ question testing the fact","o":["..","..","..",".."],"a":0}],"quiz":[{"q":"question about today's stories","o":["..","..","..",".."],"a":0,"x":"short explanation"}],"viva":["3 IBA viva questions on today's news"]}
+where S = {"i":headline number,"h":"short simple headline","sum":"2-3 sentence summary using only the headline facts","why":"1 sentence: why it matters for Bangladesh, business or ordinary people","term":"a key word or concept in the story","meaning":"its meaning in simple English"}. Give 5 quiz questions.`);
+    const stories = ['bd', 'world', 'biz'].flatMap(c => (r[c] || []).filter(s => s && s.h && s.sum).slice(0, 4).map(s => { const src = items[s.i] || {}; return {c, h: String(s.h), sum: String(s.sum), why: String(s.why || ''), term: String(s.term || ''), meaning: String(s.meaning || ''), src: src.src || '', link: src.link || '', title: src.title || ''}; }));
+    if (stories.length < 4) throw {code: 'bad'};
+    const gk = (r.gk || []).filter(g => g && g.f && okItem(g)).map(g => ({f: String(g.f), q: String(g.q), o: g.o.map(String), a: g.a}));
+    const quiz = (r.quiz || []).filter(okItem).map(q => ({q: String(q.q), o: q.o.map(String), a: q.a, x: String(q.x || '')}));
+    S.news = {d: today(), via, stories, gk, quiz, viva: (r.viva || []).map(String).slice(0, 3), read: false};
+    S.newsArc = [{d: today(), stories: stories.map(s => ({c: s.c, h: s.h, sum: s.sum}))}, ...(S.newsArc || []).filter(a => a.d !== today())].slice(0, 14);
+    S.gkBank = [...(S.gkBank || []), ...gk.map(g => Object.assign({d: today()}, g)), ...quiz.map(q => Object.assign({d: today(), news: 1}, q))].slice(-300);
+    save();
+  } catch (e) { toast(e && e.code === 'nonews' ? 'Could not download the news. Check your internet and try again.' : e && e.code === 'bad' ? 'The news summary did not come out right. Try again.' : aiErr(e)); }
+  NW.busy = false; NW.msg = '';
+  if (cur.scr === 'news' || (cur.tab === 'today' && !cur.scr)) render();
+}
+const CATN = {bd: 'Bangladesh', world: 'World', biz: 'Business and economy'};
+SCR.news = () => {
+  const N = newsToday();
+  const story = (s, i) => `<div class="fix"><span class="pill${s.c === 'bd' ? '' : s.c === 'world' ? ' sun' : ''}" style="font-size:11px">${esc(CATN[s.c])}</span><h3 style="margin:8px 0 4px">${esc(s.h)}</h3><p style="margin:4px 0">${esc(s.sum)}</p>${s.why ? `<p class="small" style="margin:4px 0"><b>Why it matters:</b> ${esc(s.why)}</p>` : ''}${s.term ? `<p class="small mut" style="margin:4px 0"><b>Key term: ${esc(s.term)}</b> — ${esc(s.meaning)}</p>` : ''}
+    <div class="btns" style="margin-top:6px"><button class="btn alt" style="min-height:36px" data-act="newsviva" data-arg="${i}">Viva on this</button><button class="btn ghost" style="min-height:36px" data-act="newssay" data-arg="${i}">Listen</button>${s.link ? `<a class="btn ghost" style="min-height:36px" href="${esc(s.link)}">Full story${s.src ? ' · ' + esc(s.src) : ''}</a>` : s.src ? `<span class="small mut">Source: ${esc(s.src)}</span>` : ''}</div></div>`;
+  return `${backBtn()}<div class="card"><div class="hero">${dean(70)}<div><h1>Daily news and GK</h1><p class="mut" style="margin:6px 0 0">Today’s real headlines from Bangladesh and the world, explained simply. Read them, learn the key terms, take the quiz, then face Dean’s viva on the news.</p></div></div></div>
+  ${!CAP.sample ? `<div class="card"><p>${NOAI}</p></div>` : NW.busy ? `<div class="card"><p><b>${esc(NW.msg)}</b> This takes about 20–40 seconds.</p></div>` : !N ? `<div class="card"><p>Today’s briefing is not ready yet.</p><button class="btn" data-act="newsget">Get today’s news</button></div>` : `
+  <div class="card"><div class="sec-h" style="margin-top:0"><h3>${esc(N.d)}</h3><span class="small mut">${N.via === 'search' ? 'Found with Google Search' : 'From BBC, Dhaka Tribune and Google News'}</span></div>
+  <div class="btns" style="margin-top:0"><button class="btn" data-act="newsquiz">Take today’s news + GK quiz</button><button class="btn ghost" data-act="newsvivaall">Viva on today’s news</button></div></div>
+  ${['bd', 'world', 'biz'].map(c => { const ss = N.stories.map((s, i) => [s, i]).filter(([s]) => s.c === c); return ss.length ? `<div class="card"><h2>${esc(CATN[c])}</h2>${ss.map(([s, i]) => story(s, i)).join('')}</div>` : ''; }).join('')}
+  ${N.gk.length ? `<div class="card"><h2>General knowledge from today’s news</h2>${N.gk.map(g => `<div class="fix">${esc(g.f)}</div>`).join('')}</div>` : ''}
+  <div class="card"><p class="small mut">Summaries are made by AI from the headlines only, so tap “Full story” before you quote a fact in your viva. News changes fast: check the latest before your exam.</p><button class="btn ghost" data-act="newsget" data-arg="force">Refresh today’s news</button></div>`}
+  ${(S.gkBank || []).length >= 10 ? `<div class="card"><h3>GK revision</h3><p class="small mut">${S.gkBank.length} questions saved from past news. A mixed quiz of old facts helps you remember them.</p><button class="btn alt" data-act="gkrev">GK revision quiz (10)</button></div>` : ''}
+  ${(S.newsArc || []).filter(a => a.d !== today()).length ? `<div class="card"><h3>Past days</h3>${S.newsArc.filter(a => a.d !== today()).map(a => `<details><summary><b>${esc(a.d)}</b> <span class="small mut">· ${a.stories.length} stories</span></summary>${a.stories.map(s => `<div class="fix"><b>${esc(s.h)}</b><div class="small">${esc(s.sum)}</div></div>`).join('')}</details>`).join('')}</div>` : ''}`;
+};
+function newsCard() {
+  const N = newsToday();
+  return `<div class="card"><div class="sec-h" style="margin-top:0"><h3>Today’s news and GK</h3>${N ? `<span class="pill sun">${N.stories.length} stories</span>` : ''}</div>
+  ${N ? `<p class="small">${N.stories.slice(0, 3).map(s => '• ' + esc(s.h)).join('<br>')}</p>` : `<p class="small mut">${NW.busy ? 'Preparing today’s briefing…' : CAP.sample ? 'Your daily briefing on Bangladesh and the world.' : NOAI}</p>`}
+  <button class="btn alt" data-act="tab2" data-arg="news">${N ? 'Read today’s news' : 'Open news'}</button></div>`;
+}
+const gkItems = (pool, n) => shuffle(pool).slice(0, n).map(g => ({q: g.q, o: g.o, a: g.a, x: g.x || g.f || '', sub: g.news ? 'News · ' + g.d : 'General knowledge · ' + g.d}));
+
 /* ================= actions ================= */
 const ACT = {
   tab: a => go(a), tab2: a => open(a),
@@ -1123,6 +1213,12 @@ const ACT = {
   spsay: () => say(SP.ask || SP.title),
   spsaymodel: () => say(SP.modelText || ''),
   wktest: () => wkStart(),
+  newsget: a => prepNews(a === 'force'),
+  newsquiz: () => { const N = newsToday(); if (!N) return; startQuiz({title: 'Today’s news and GK quiz', items: [...N.quiz.map(q => Object.assign({sub: 'Today’s news'}, q)), ...N.gk.map(g => ({q: g.q, o: g.o, a: g.a, x: g.f, sub: 'General knowledge'}))], mission: 'iba', area: 'gk'}); },
+  gkrev: () => startQuiz({title: 'GK revision', items: gkItems(S.gkBank || [], 10), mission: 'iba', area: 'gk'}),
+  newsviva: i => { const s = newsToday().stories[+i]; caNewsText(s.h + '. ' + s.sum); },
+  newsvivaall: () => { const N = newsToday(); V = {msgs: [{r: 'dean', t: 'Good morning. Let us talk about today’s news. ' + (N.viva[0] || pick(N.stories).h + ': what is your view?')}], text: '', busy: false}; open('viva'); },
+  newssay: i => { const s = newsToday().stories[+i]; say(s.h + '. ' + s.sum + ' ' + s.why); },
   labopen: k => { LAB = {k, busy: false}; open('lab'); },
   labgo: a => labGo(a),
   rlabopen: k => { RL = {k, busy: false}; open('rlab'); },
@@ -1168,7 +1264,7 @@ const ACT = {
   vsend: () => { V.text = $('#ans').value; vivaSend(); },
   vsay: () => { const d = [...V.msgs].reverse().find(m => m.r === 'dean'); if (d) say(d.t); },
   vskip: () => { V.msgs.push({r: 'dean', t: nextVivaQ()}); render(); },
-  vca: () => { V.msgs.push({r: 'dean', t: pick(FF.currentAffairs).replace(/\s*\(Check.*\)$/, '')}); render(); },
+  vca: () => { const N = newsToday(); V.msgs.push({r: 'dean', t: N && N.viva.length ? pick(N.viva) : pick(FF.currentAffairs).replace(/\s*\(Check.*\)$/, '')}); render(); },
   vreset: () => { V = null; render(); },
   aigen: k => { AG = {kind: k, busy: false}; open('aigen'); },
   aigo: k => { if (!AG.busy) aiGen(k); },
