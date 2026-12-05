@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FluencyForge</string>
+    <string name="title_activity_main">FluencyForge</string>
+    <string name="package_name">com.shreya.fluencyforge</string>
+    <string name="custom_url_scheme">com.shreya.fluencyforge</string>
+</resources>
