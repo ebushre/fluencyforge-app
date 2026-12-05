@@ -23,7 +23,7 @@ const MIS = [
 const SKILL_ROT = [['grammar', 'Grammar fixes round'], ['listening', 'One listening track'], ['reading', 'One reading passage'], ['writing', 'Write and check one answer'], ['grammar', 'Grammar fixes round'], ['listening', 'One listening track'], ['reading', 'One reading passage']];
 const skillToday = () => SKILL_ROT[new Date().getDay()];
 const INT = [0, 1, 2, 4, 8, 16];
-const DEF = () => ({v: 1, xp: 0, level: 1, streak: 0, streakDay: null, days: {}, srs: {}, newDay: {d: '', n: 0}, stats: {}, log: [], target: '8.0', extra: {}, savedAt: 0, rate: 1, ds: {i: 0, d: '', ai: null}, wk: {start: '', hist: [], cur: null}, name: ''});
+const DEF = () => ({v: 1, xp: 0, level: 1, streak: 0, streakDay: null, days: {}, srs: {}, newDay: {d: '', n: 0}, stats: {}, log: [], target: '8.0', extra: {}, savedAt: 0, rate: 1, ds: {i: 0, d: '', ai: null}, wk: {start: '', hist: [], cur: null}, name: '', mt: {}, mocks: []});
 let S = DEF();
 try { const raw = localStorage.getItem('ff-state'); if (raw) { const o = JSON.parse(raw); S = Object.assign(DEF(), o); if (!('name' in o)) S.name = 'Shreya'; } } catch (e) {}
 if (!S.wk || !S.wk.hist) S.wk = {start: '', hist: [], cur: null}; if (!S.wk.start) S.wk.start = today();
@@ -89,7 +89,7 @@ async function say(text, rate) {
   if ('speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = r * .95; speechSynthesis.speak(u); }
   else toast('Audio is not available in this browser');
 }
-function stopSay() { try { CAP.tts && CAP.tts.stop(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} }
+function stopSay() { LXstop = true; try { CAP.tts && CAP.tts.stop(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} }
 async function ai(prompt) {
   const s = CAP.sample; if (!s) throw {code: 'none'};
   let v = null;
@@ -196,6 +196,8 @@ function finishQuiz() {
   const n = Q.items.length;
   if (Q.mission && (Q.i >= Math.min(8, n) || Q.i >= n - 1)) mission(Q.mission);
   if (Q.wk) wkPart(Q);
+  if (Q.mock) { const tab = /^listen/.test(Q.mock) ? LB : /^read/.test(Q.mock) ? RB : null; if (tab) Q.band = bandOf(tab, Q.score, n); if (['read', 'listen', 'iba'].includes(Q.mock)) saveMock(Q.mock, Q.title, Q.score, n, Q.band ?? null); }
+  stopSay();
   if (Q.levelUp) { if (Q.score >= Math.ceil(n * .7)) { S.level = Math.min(10, S.level + 1); addXP(50); toast('Level up! You are now Level ' + S.level + ': ' + LVN[S.level - 1]); } else toast('Not this time: you need ' + Math.ceil(n * .7) + '/' + n + '. Try again tomorrow or now.'); }
   save(); render();
 }
@@ -204,21 +206,21 @@ SCR.quiz = () => {
   if (!Q) return SCR.today();
   if (Q.done) {
     const n = Q.items.length, pct = Math.round(Q.score / n * 100);
-    return `${backBtn()}<div class="card"><h2>${esc(Q.title)}: ${Q.score}/${n}</h2><p class="mut">${pct}% correct · best combo ${Q.best} · +${Q.xp} XP</p>
+    return `${backBtn()}<div class="card"><h2>${esc(Q.title)}: ${Q.score}/${n}</h2><p class="mut">${pct}% correct · best combo ${Q.best} · +${Q.xp} XP</p>${Q.band != null ? `<div class="explain"><b>Estimated IELTS band: ${Q.band}</b> (your score scaled to the 40-question test). ${Q.mock === 'read' || Q.mock === 'listen' ? 'Saved in Progress.' : ''}</div>` : Q.mock === 'iba' ? '<div class="explain"><b>Saved in Progress</b>, so you can compare your next mock.</div>' : ''}
     <div class="bar"><i style="width:${pct}%"></i></div>
     ${Q.wrong.length ? `<h3 style="margin-top:18px">Review your mistakes</h3>${Q.wrong.map(w => `<div class="fix"><div>${esc(w.q)}</div><div>Answer: <b>${esc(w.o[w.a])}</b></div><div class="mut small">${esc(w.x)}</div></div>`).join('')}` : '<p>Perfect round. Zara is impressed.</p>'}
-    <div class="btns">${Q.then ? `<button class="btn" data-act="qthen">${esc(Q.thenLabel || 'Next: dictation')}</button>` : ''}${Q.gen && !Q.levelUp ? '<button class="btn" data-act="qagain">Another round</button>' : ''}<button class="btn ghost" data-act="tab" data-arg="${cur.tab}">Done</button></div></div>`;
+    <div class="btns">${Q.then ? `<button class="btn" data-act="qthen">${esc(Q.thenLabel || 'Next: dictation')}</button>` : ''}${Q.gen && !Q.levelUp ? '<button class="btn" data-act="qagain">Another round</button>' : ''}<button class="btn ghost" data-act="tab" data-arg="${cur.tab}">Done</button></div>${Q.foot ? Q.foot() : ''}</div>`;
   }
   const it = Q.items[Q.i], n = Q.items.length;
   return `${backBtn()}<div class="card">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="pill">${esc(Q.title)} · ${Q.i + 1}/${n}</span>${Q.end ? '<b id="qt" class="pill sun">--:--</b>' : ''}<span class="combo">${Q.combo >= 2 ? 'Combo ×' + Q.combo : ''}</span></div>
     <div class="bar" style="margin:12px 0"><i style="width:${Q.i / n * 100}%"></i></div>
-    ${Q.head || ''}
-    ${it.ctx ? `<details ${Q.i === 0 ? 'open' : ''}><summary class="small mut">Passage</summary><div class="ctx">${esc(it.ctx)}</div></details>` : ''}
+    ${typeof Q.head === 'function' ? Q.head(it) : Q.head || ''}
+    ${it.ctx ? `<details ${Q.i === 0 || Q.items[Q.i - 1].ctx !== it.ctx ? 'open' : ''}><summary class="small mut">Passage</summary><div class="ctx">${esc(it.ctx)}</div></details>` : ''}
     ${it.sub ? `<div class="small mut" style="margin-top:8px">${esc(it.sub)}</div>` : ''}
     <div class="qbox">${esc(it.q)}</div>
     ${it.o.map((op, i) => { let c = ''; if (Q.picked != null) { if (i === it.a) c = ' ok'; else if (i === Q.picked) c = ' no'; } return `<button class="opt${c}" data-act="qpick" data-arg="${i}" ${Q.picked != null ? 'aria-disabled="true"' : ''}>${esc(op)}</button>`; }).join('')}
-    ${Q.picked != null ? `<div class="explain"><b>${Q.picked === it.a ? 'Correct.' : 'Not quite.'}</b> ${esc(it.x || '')}</div>${it.word ? `<div class="btns"><button class="btn ghost" data-act="sayw" data-arg="${esc(it.word)}">Hear “${esc(it.word)}”</button></div>` : ''}
+    ${Q.picked != null ? `<div class="explain"><b>${it.reported ? 'Reported. This question will not count.' : Q.picked === it.a ? 'Correct.' : 'Not quite.'}</b> ${esc(it.x || '')}</div>${it.ai && !it.reported ? '<button class="btn ghost" style="min-height:34px;margin-top:6px" data-act="qreport">This answer looks wrong</button>' : ''}${it.word ? `<div class="btns"><button class="btn ghost" data-act="sayw" data-arg="${esc(it.word)}">Hear “${esc(it.word)}”</button></div>` : ''}
     <div class="btns"><button class="btn" data-act="qnext">${Q.i + 1 < n ? 'Next' : 'See results'}</button></div>` : ''}
   </div>`;
 };
@@ -325,7 +327,7 @@ SCR.speak = () => `<div class="card"><div class="hero">${barnaby(80)}<div><h1>Sp
   <div class="sec-h"><h3>Barrier breakers</h3></div>
   <div class="grid">${tile('drill', '60', 'Non-stop 60', 'No freezing: keep talking for 60 s', 'nonstop')}${tile('drill', 'Tb', 'Paraphrase escape', 'Explain a word without the obvious words', 'taboo')}${tile('drill', '+3', 'Linker chain', 'Use 3 linking phrases in one answer', 'linker')}${tile('drill', 'ORE', 'Quick opinion', 'Opinion, Reason, Example in 30 s', 'quick')}${tile('drill', 'Up', 'Upgrade it', 'Turn a plain sentence into Band 8', 'upgrade')}${tile('tab2', 'An', 'Anchor phrases', 'Safety-net phrases for any moment', 'anchors')}</div>
   <div class="sec-h"><h3>Sound like English</h3></div>
-  <div class="grid">${tile('tab2', 'Sh', 'Shadowing', 'Hear a line, say it the same way', 'shadow')}${tile('pairs', 'v/w', 'Sound pairs', 'v/w, z/j, s/sh, th and more', '')}${tile('stress', 'ˈ', 'Word stress', 'phoTOgraphy vs PHOtograph', '')}</div>
+  <div class="grid">${tile('tab2', 'Sh', 'Shadowing', 'Hear a line, say it the same way', 'shadow')}${tile('pairs', 'v/w', 'Sound pairs', 'v/w, z/j, s/sh, th and more', '')}${tile('stress', 'ˈ', 'Word stress', 'phoTOgraphy vs PHOtograph', '')}${tile('wcopen', 'Ok', 'Say-a-word check', 'Does your phone understand the word?', '')}</div>
   <div class="sec-h"><h3>Interview</h3></div>
   <div class="grid">${tile('viva', 'D', 'Viva with Dean', 'IBA MBA panel practice', '')}</div>`;
 
@@ -615,10 +617,11 @@ SCR.iba = () => `<div class="card"><div class="hero">${dean(80)}<div><h1>IBA MBA
   <div class="sec-h"><h3>English</h3></div><div class="grid">
   ${tile('iq', 'En', 'English sprint', 'Mixed grammar + vocab, 10 Q', 'english')}${tile('iq', 'SC', 'Sentence correction', 'Agreement, conditionals, parallelism', 'correction')}${tile('iq', 'Er', 'Error spotting', 'Find the wrong part', 'errors')}${tile('iq', '__', 'Sentence completion', 'One and two blanks', 'completion')}${tile('iq', '::', 'Analogies', 'Word relationships', 'analogy')}${tile('tab2', 'Rd', 'Reading comprehension', 'Main idea, inference, tone', 'readlist')}</div>
   <div class="sec-h"><h3>Maths & Analytical</h3></div><div class="grid">
-  ${tile('iq', '%', 'Maths sprint', 'Percent, ratio, work, speed, probability', 'math')}${tile('iq', 'DS', 'Data sufficiency', 'Is the information enough?', 'ds')}${tile('iq', '?', 'Analytical ability', 'Series, logic, critical reasoning', 'analytical')}</div>
+  ${tile('labopen', 'AI', 'Maths lab', 'New AI questions by topic, weak topics first', 'math')}${tile('labopen', 'AI', 'Analytical lab', 'Puzzles, logic, critical reasoning', 'analytical')}${tile('iq', '%', 'Maths sprint', 'Percent, ratio, work, speed, probability', 'math')}${tile('iq', 'DS', 'Data sufficiency', 'Is the information enough?', 'ds')}${tile('iq', '?', 'Analytical ability', 'Series, logic, critical reasoning', 'analytical')}</div>
   <div class="sec-h"><h3>Test day</h3></div><div class="grid">
-  ${tile('iq', '30', 'Mock test (30 min)', '25 mixed questions, timed', 'mock')}${tile('viva', 'Vv', 'Viva with Dean', 'Panel interview practice', '')}${tile('tab2', 'CA', 'Current-affairs prompts', 'Topics to prepare opinions on', 'ca')}${tile('aigen', 'AI', 'Fresh AI questions', 'English, Maths or Analytical', 'iba')}</div>`;
-SCR.ca = () => `${backBtn('iba')}<div class="card"><h2>Current-affairs prompts</h2><p class="mut">For each one, prepare an ORE answer: Opinion, two Reasons, an Example. Then practise it with Dean or Non-stop 60. Facts change, so check recent news before your viva.</p>${FF.currentAffairs.map(q => `<div class="fix"><div>${esc(q)}</div><div class="btns" style="margin-top:8px"><button class="btn alt" data-act="caspeak" data-arg="${esc(q)}">Practise speaking</button></div></div>`).join('')}</div>`;
+  ${tile('tab2', '60', 'Full IBA mock (60 min)', 'About 60 questions, score saved', 'mock')}${tile('iq', '30', 'Mini mock (30 min)', '25 mixed questions, timed', 'mock')}${tile('viva', 'Vv', 'Viva with Dean', 'Panel interview practice', '')}${tile('tab2', 'CA', 'Current affairs and news viva', 'Paste a headline, Dean asks about it', 'ca')}${tile('aigen', 'AI', 'Fresh AI questions', 'English, Maths or Analytical', 'iba')}</div>`;
+SCR.ca = () => `${backBtn('iba')}<div class="card"><h2>Viva on today’s news</h2><p class="mut">Copy a headline or 2–3 lines from a news site (for example The Daily Star or Prothom Alo English) and paste it here. Dean uses only what you paste and asks you a viva question about it.</p><textarea id="news" rows="4" placeholder="Paste a news headline or short summary"></textarea><div class="btns"><button class="btn" data-act="canews">Ask me about this news</button></div></div>
+  <div class="card"><h2>Current-affairs prompts</h2><p class="mut">For each one, prepare an ORE answer: Opinion, two Reasons, an Example. Then practise it with Dean or Non-stop 60. Facts change, so check recent news before your viva.</p>${FF.currentAffairs.map(q => `<div class="fix"><div>${esc(q)}</div><div class="btns" style="margin-top:8px"><button class="btn alt" data-act="caspeak" data-arg="${esc(q)}">Practise speaking</button></div></div>`).join('')}</div>`;
 
 let AG = null;
 SCR.aigen = () => `${backBtn()}<div class="card"><h2>Fresh AI questions</h2><p class="mut">Claude writes 5 new questions at your level (Tier ${T()}). They are added to your question bank.</p>
@@ -646,27 +649,27 @@ SCR.skills = () => `<div class="card"><h1>Skills</h1><p class="mut">Grammar for 
   ${tile('tab2', 'Pr', 'Progress', 'Levels, accuracy, barrier trends', 'progress')}
   ${tile('tab2', 'Se', 'Settings', 'Target band, voice speed, reset', 'settings')}
   </div>`;
-SCR.listenlist = () => `${backBtn('skills')}<div class="card"><h2>Listening</h2><p class="mut">Listen without reading. Answer the questions, then type one sentence you hear exactly (IELTS rewards accurate spelling).</p></div>${FF.listening.map(l => tile('listen', l.tier > T() ? 'Lk' : 'Li', l.title, l.tier > T() ? 'Unlocks at Level ' + [1, 1, 4, 7][l.tier] : 'Tier ' + l.tier, l.id, l.tier > T())).join('')}`;
-SCR.readlist = () => `${backBtn('skills')}<div class="card"><h2>Reading</h2><p class="mut">Read for the main idea first, then scan for each answer. Watch the difference between False (the text says the opposite) and Not Given (the text does not say).</p></div>${FF.passages.map(p => tile('read', p.tier > T() ? 'Lk' : 'Rd', p.title, p.exam + (p.tier > T() ? ' · unlocks at Level ' + [1, 1, 4, 7][p.tier] : ''), p.id, p.tier > T())).join('')}`;
-SCR.writelist = () => `${backBtn('skills')}<div class="card"><h2>Writing</h2><p class="mut">Write in the box, then get band feedback on Task Response, Coherence, Vocabulary and Grammar.</p></div>${FF.writing.map((w, i) => tile('write', w.k.includes('IBA') ? 'IBA' : w.k.includes('1') ? 'T1' : 'T2', w.k, w.t.slice(0, 90) + '…', String(i), w.tier > T())).join('')}`;
+SCR.listenlist = () => `${backBtn('skills')}<div class="card"><h2>Listening</h2><p class="mut">Listen without reading. Answer the questions, then type one sentence you hear exactly (IELTS rewards accurate spelling).</p></div>${tile('rlabopen', 'AI', 'Listening lab: new AI recordings', 'Sections 1–4 or a full 40-question test', 'listen')}${FF.listening.map(l => tile('listen', l.tier > T() ? 'Lk' : 'Li', l.title, l.tier > T() ? 'Unlocks at Level ' + [1, 1, 4, 7][l.tier] : 'Tier ' + l.tier, l.id, l.tier > T())).join('')}`;
+SCR.readlist = () => `${backBtn('skills')}<div class="card"><h2>Reading</h2><p class="mut">Read for the main idea first, then scan for each answer. Watch the difference between False (the text says the opposite) and Not Given (the text does not say).</p></div>${tile('rlabopen', 'AI', 'Reading lab: new full-length passages', '20-min passage or a full 60-min test', 'read')}${FF.passages.map(p => tile('read', p.tier > T() ? 'Lk' : 'Rd', p.title, p.exam + (p.tier > T() ? ' · unlocks at Level ' + [1, 1, 4, 7][p.tier] : ''), p.id, p.tier > T())).join('')}`;
+SCR.writelist = () => `${backBtn('skills')}<div class="card"><h2>Writing</h2><p class="mut">Write in the box, then get band feedback on Task Response, Coherence, Vocabulary and Grammar.</p></div><div class="grid">${tile('aiw', 'AI', 'New Task 1 chart (Academic)', 'A new bar or line chart to describe', 't1')}${tile('aiw', 'AI', 'New Task 1 letter (General)', 'Formal, semi-formal or informal', 'gt1')}${tile('aiw', 'AI', 'New Task 2 essay', 'A fresh question at your level', 't2')}</div>${FF.writing.map((w, i) => tile('write', w.k.includes('IBA') ? 'IBA' : w.k.includes('1') ? 'T1' : 'T2', w.k, w.t.slice(0, 90) + '…', String(i), w.tier > T())).join('')}`;
 let LS = null;
 SCR.dictation = () => `${backBtn('skills')}<div class="card"><span class="pill">Dictation</span><h2 style="margin-top:10px">Type exactly what you hear</h2><div class="btns"><button class="btn" data-act="lsplay" data-arg="dict">Play sentence</button><button class="btn alt" data-act="lsplay" data-arg="dictslow">Play slowly</button></div><textarea id="dct" rows="3" style="margin-top:12px" placeholder="Type the sentence"></textarea><div class="btns"><button class="btn" data-act="dctcheck">Check</button></div><div id="dres"></div><details style="margin-top:14px"><summary>Show the full transcript</summary><div class="ctx" style="margin-top:8px">${esc(LS.text)}</div></details></div>`;
 let WR = null;
 SCR.write = () => {
-  const p = FF.writing[WR.i];
-  return `${backBtn('skills')}<div class="card"><span class="pill">${esc(p.k)}</span><p style="margin-top:10px"><b>${esc(p.t)}</b></p><p class="small mut">Write at least ${p.min} words. ${p.k.includes('Task 2') || p.k.includes('IBA') ? 'Plan: introduction with a clear position → 2 body paragraphs (point, explanation, example) → conclusion.' : 'Plan: overview of the main trends first, then key details with numbers.'}</p>
+  const p = WR.p || FF.writing[WR.i];
+  return `${backBtn('skills')}<div class="card"><span class="pill">${esc(p.k)}</span><p style="margin-top:10px;white-space:pre-line"><b>${esc(p.t)}</b></p>${p.chart ? chartSvg(p.chart) : ''}<p class="small mut">Write at least ${p.min} words. ${p.k.includes('letter') ? 'Plan: greeting → why you are writing → one paragraph for each bullet point → polite ending.' : p.k.includes('Task 2') || p.k.includes('IBA') ? 'Plan: introduction with a clear position → 2 body paragraphs (point, explanation, example) → conclusion.' : 'Plan: overview of the main trends first, then key details with numbers.'}</p>
   <textarea id="wtxt" rows="14" placeholder="Start writing…">${esc(WR.text)}</textarea><p class="small"><b id="wcount">${wc(WR.text)}</b> words</p>
   <div class="btns"><button class="btn" data-act="wfb" ${WR.busy ? 'disabled' : ''}>${WR.busy ? 'Marking…' : CAP.sample ? 'Get band feedback' : 'Finish'}</button></div><div>${WR.fb || ''}</div></div>`;
 };
 SCR.writeAfter = () => { const ta = $('#wtxt'); ta.addEventListener('input', () => { WR.text = ta.value; $('#wcount').textContent = wc(ta.value); }); };
 async function writeFb() {
-  const p = FF.writing[WR.i], n = wc(WR.text);
+  const p = WR.p || FF.writing[WR.i], n = wc(WR.text);
   if (n < 50) { toast('Write at least 50 words first.'); return; }
   addXP(Math.min(80, 20 + n / 6)); mission('skill');
   if (!CAP.sample) { WR.fb = `<div class="fb"><b>${n} words.</b> ${n < p.min ? 'Under the minimum: IELTS reduces Task Response for short answers.' : 'Length is fine.'}<ul><li>Is your position clear in the introduction and conclusion?</li><li>Does each paragraph have one main idea with an example?</li><li>Did you use a range of linking words without overusing them?</li></ul></div>`; render(); return; }
   WR.busy = true; render();
   try {
-    const r = await ai(`You are a strict, calibrated IELTS writing examiner who also knows the IBA (Dhaka University) MBA written test. The writer is a Bangla speaker aiming for band ${S.target}. Task (${p.k}): ${p.t}
+    const r = await ai(`You are a strict, calibrated IELTS writing examiner who also knows the IBA (Dhaka University) MBA written test. The writer is a Bangla speaker aiming for band ${S.target}. Task (${p.k}): ${p.t}${p.chart ? '\nChart data (check the accuracy of every number she reports): ' + JSON.stringify(p.chart) : ''}
 Response (${n} words):
 """${WR.text.slice(0, 6000)}"""
 Score with the official public band descriptors (for IBA tasks, still use IELTS Task 2 criteria). Return ONLY JSON: {"tr":n,"cc":n,"lr":n,"gra":n,"overall":n,"strengths":"1-2 sentences","fixes":[{"said":"exact phrase","better":"improved version","why":"short reason"}],"next":"the single most important change for the next essay"}. 4-6 fixes. Simple English.`);
@@ -682,6 +685,7 @@ SCR.progress = () => {
   const boxes = [1, 2, 3, 4, 5].map(b => Object.values(S.srs).filter(v => v.b === b).length);
   return `${backBtn('skills')}<div class="card"><h2>Level ${S.level}: ${esc(LVN[S.level - 1])}</h2><p class="mut">${S.xp} XP · next level at ${LV[S.level] ?? 'max'} XP · content tier ${T()} of 3</p><div class="bar"><i style="width:${S.level * 10}%"></i></div></div>
   ${wkHistory()}
+  <div class="card"><h3>Mock tests</h3>${(S.mocks || []).length ? `<div class="scroll"><table><tr><th>Date</th><th>Test</th><th class="n">Score</th><th class="n">Band</th></tr>${S.mocks.slice(-10).reverse().map(x => `<tr><td>${esc(x.d)}</td><td>${esc({iba: 'IBA written', read: 'IELTS Reading', listen: 'IELTS Listening'}[x.k] || x.t)}</td><td class="n">${x.s}/${x.n}</td><td class="n">${x.b ?? '–'}</td></tr>`).join('')}</table></div>` : '<p class="small mut">No mocks yet. Find them in IBA → Full IBA mock, and Skills → Reading or Listening → lab.</p>'}</div>
   <div class="card"><h3>XP this week</h3><div class="wk" style="margin-top:12px">${days.map(d => { const x = (S.days[d] || {}).xp || 0; return `<div><span>${x || ''}</span><i style="height:${x / mx * 85}%"></i><span>${'SMTWTFS'[new Date(d + 'T12:00').getDay()]}</span></div>`; }).join('')}</div></div>
   <div class="card"><h3>Speaking barriers (last ${lg.length} answers)</h3>${lg.length ? `<div class="scroll"><table><tr><th>Task</th><th class="n">Words</th><th class="n">WPM</th><th class="n">Fillers</th><th class="n">Pauses</th><th class="n">Band</th></tr>${lg.map(l => `<tr><td>${esc(l.k)}</td><td class="n">${l.w}</td><td class="n">${l.wpm || '–'}</td><td class="n">${l.f}</td><td class="n">${l.p}</td><td class="n">${l.b ?? '–'}</td></tr>`).join('')}</table></div>` : '<p class="mut">No speaking yet. Your numbers appear here after your first answer.</p>'}</div>
   <div class="card"><h3>Accuracy by area</h3>${rows.length ? `<table>${rows.map(([k, v]) => `<tr><td>${esc(names[k] || k)}</td><td class="n">${v.c}/${v.t}</td><td class="n"><b>${Math.round(v.c / v.t * 100)}%</b></td></tr>`).join('')}</table>` : '<p class="mut">Answer some questions to see this.</p>'}</div>
@@ -840,6 +844,255 @@ Return ONLY JSON: ${SCHEMA[kind]}`);
   } catch (e) { toast(aiErr(e)); }
 }
 
+/* ================= PRACTICE LAB: AI maths, analytical, reading, listening, mocks, writing, news viva, word check ================= */
+const MT = [['pct', 'Percentages, profit and loss'], ['ratio', 'Ratio, proportion and mixtures'], ['interest', 'Simple and compound interest'], ['work', 'Work, time and pipes'], ['speed', 'Speed, distance and time'], ['avg', 'Averages and ages'], ['alg', 'Algebra and equations'], ['geo', 'Geometry and area'], ['num', 'Number properties and fractions'], ['prob', 'Probability and counting'], ['sets', 'Sets and Venn diagrams'], ['ds', 'Data sufficiency']];
+const AT = [['series', 'Number and letter series'], ['arrange', 'Seating and ordering puzzles'], ['syll', 'Syllogisms and logic statements'], ['cr', 'Critical reasoning (strengthen, weaken, assumption)'], ['code', 'Coding-decoding'], ['rel', 'Blood relations and directions'], ['data', 'Data interpretation (tables and charts)']];
+const topicsOf = k => k === 'math' ? MT : AT;
+const tAcc = tp => { const m = (S.mt || {})[tp]; return m && m.t ? m.c / m.t : null; };
+function weakTopics(k, n) {
+  const ts = topicsOf(k).map(([tp]) => tp);
+  const untried = ts.filter(tp => tAcc(tp) == null), tried = ts.filter(tp => tAcc(tp) != null).sort((a, b) => tAcc(a) - tAcc(b));
+  return [...tried.filter(tp => tAcc(tp) < .75), ...shuffle(untried), ...tried.filter(tp => tAcc(tp) >= .75)].slice(0, n);
+}
+const lvlTxt = () => ['', 'standard IBA MBA level (start with clear, medium questions)', 'IBA MBA level, medium to hard', 'hard IBA MBA level'][T()];
+const okItem = x => x && x.q && Array.isArray(x.o) && x.o.length >= 3 && x.o.length <= 5 && Number.isInteger(x.a) && x.a >= 0 && x.a < x.o.length;
+const recentStems = k => (S.extra[k] || []).slice(-20).map(x => '- ' + String(x.q).slice(0, 80)).join('\n');
+/* generate, then solve again blind; keep only questions where both answers match */
+async function aiQs(k, topics, n, onStep) {
+  const names = topics.map(tp => (topicsOf(k).find(x => x[0] === tp) || [tp, tp])[1]);
+  const what = k === 'math' ? 'mathematics (problem solving, plus data sufficiency where the topic asks for it)' : 'analytical ability';
+  const out = [];
+  for (let round = 0; round < 2 && out.length < n; round++) {
+    onStep && onStep(round ? 'Writing a few more…' : 'Writing questions…');
+    const want = Math.min(10, n - out.length + 2);
+    const r = await ai(`Write ${want} original multiple-choice ${what} questions in the style of the IBA (University of Dhaka) MBA admission test, at ${lvlTxt()}. Spread them across these topics: ${names.join('; ')}. Each question has 4 options (for data sufficiency use the 5 standard options) and exactly ONE correct answer. Work out every answer carefully step by step before writing it. Use Bangladeshi names and Taka where natural. Random seed ${Math.random().toString(36).slice(2, 8)}.
+Do not repeat these recent questions:
+${recentStems(k)}
+Return ONLY a JSON array: [{"tp":"topic key from: ${topics.join(', ')}","q":"question","o":["A","B","C","D"],"a":0,"x":"short step-by-step solution in simple English"}]`);
+    const cand = (Array.isArray(r) ? r : r.questions || []).filter(okItem).map(x => ({tp: topics.includes(x.tp) ? x.tp : topics[0], q: String(x.q), o: x.o.map(String), a: x.a, x: String(x.x || '')}));
+    if (!cand.length) continue;
+    onStep && onStep('Double-checking every answer…');
+    let chk = null;
+    try { chk = await ai(`Solve each multiple-choice question independently and carefully. Do not trust any hint. Return ONLY a JSON array of the 0-based index of the correct option for each question, in order (use -1 if no option is correct or the question is unclear).\n${cand.map((c, i) => (i + 1) + '. ' + c.q + '\n' + c.o.map((o, j) => '   ' + j + ') ' + o).join('\n')).join('\n')}`); } catch (e) { if (e && e.code === 'rate_limited') throw e; }
+    const arr = Array.isArray(chk) ? chk : chk && (chk.answers || chk.a) || [];
+    cand.forEach((c, i) => { if (Number(arr[i]) === c.a && out.length < n) out.push(c); });
+  }
+  if (!out.length) throw {code: 'bad'};
+  S.extra[k] = [...(S.extra[k] || []), ...out].slice(-80); save();
+  return out.map(x => Object.assign({sub: 'AI · ' + (topicsOf(k).find(t => t[0] === x.tp) || ['', ''])[1], ai: k}, x));
+}
+let LAB = null;
+SCR.lab = () => {
+  const k = LAB.k, ts = topicsOf(k), wk = weakTopics(k, 3);
+  const bar = tp => { const a = tAcc(tp), m = (S.mt || {})[tp]; return a == null ? '<span class="small mut">not tried</span>' : `<span class="small"><b>${Math.round(a * 100)}%</b> of ${m.t}</span>`; };
+  return `${backBtn('iba')}<div class="card"><h2>${k === 'math' ? 'Maths lab' : 'Analytical lab'}</h2><p class="mut">New AI questions every time. Each one is solved twice by the AI; questions where the two answers do not match are thrown away. If an answer still looks wrong, tap “This answer looks wrong”.</p>
+  ${LAB.busy ? `<p><b>${esc(LAB.msg || 'Working…')}</b> This takes 10–30 seconds.</p>` : CAP.sample ? `<div class="btns"><button class="btn" data-act="labgo" data-arg="daily">Daily set: 10 questions on your weak topics</button></div><p class="small mut">Weak topics now: ${wk.map(tp => esc(ts.find(t => t[0] === tp)[1])).join(', ')}</p>` : `<p>${NOAI}</p><button class="btn alt" data-act="iq" data-arg="${k}">Practise built-in questions</button>`}</div>
+  <div class="card"><h3>Practise one topic</h3>${ts.map(([tp, nm]) => `<div class="mission"><div class="t"><b>${esc(nm)}</b>${bar(tp)}</div>${CAP.sample ? `<button class="btn ghost" data-act="labgo" data-arg="${tp}" ${LAB.busy ? 'disabled' : ''}>8 Qs</button>` : ''}</div>`).join('')}</div>`;
+};
+async function labGo(arg) {
+  if (LAB.busy) return; const k = LAB.k;
+  const tps = arg === 'daily' ? weakTopics(k, 3) : [arg], n = arg === 'daily' ? 10 : 8;
+  LAB.busy = true; LAB.msg = 'Writing questions…'; render();
+  try {
+    const items = await aiQs(k, tps, n, m => { LAB.msg = m; if (cur.scr === 'lab') render(); });
+    LAB.busy = false;
+    startQuiz({title: (k === 'math' ? 'Maths' : 'Analytical') + (arg === 'daily' ? ' daily set' : ' · ' + topicsOf(k).find(t => t[0] === arg)[1]), items, mission: 'iba', area: k === 'math' ? 'math' : 'analytical'});
+  } catch (e) { LAB.busy = false; toast(e && e.code === 'bad' ? 'The AI answers did not match, so no questions were kept. Try again.' : aiErr(e)); render(); }
+}
+
+/* ---------- IELTS score tables ---------- */
+const RB = [[39, 9], [37, 8.5], [35, 8], [33, 7.5], [30, 7], [27, 6.5], [23, 6], [19, 5.5], [15, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [0, 0]];
+const LB = [[39, 9], [37, 8.5], [35, 8], [32, 7.5], [30, 7], [26, 6.5], [23, 6], [18, 5.5], [16, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [0, 0]];
+const bandOf = (tab, sc, n) => { const raw = Math.round(sc / n * 40); return tab.find(([r]) => raw >= r)[1]; };
+function saveMock(k, title, sc, n, band) { S.mocks = S.mocks || []; S.mocks.push({d: today(), k, t: title, s: sc, n, b: band}); S.mocks = S.mocks.slice(-60); save(); }
+
+/* ---------- IELTS Reading (AI) ---------- */
+async function aiPassage(n, onStep) {
+  onStep && onStep('Writing passage ' + n + '…');
+  const topicPool = ['science', 'history', 'environment', 'psychology', 'technology', 'urban planning', 'biology', 'archaeology', 'economics of everyday life', 'education', 'health research', 'agriculture', 'design and engineering', 'language and culture'];
+  const r = await ai(`Write ONE original IELTS Academic Reading passage, about ${['', 'easier (Passage 1 level)', 'medium (Passage 2 level)', 'harder (Passage 3 level)'][Math.min(3, n === 1 ? T() : n)]}, on a ${pick(topicPool)} topic, 750-850 words in 6 or 7 paragraphs labelled A, B, C… Factual, neutral, like a magazine or journal article. Random seed ${Math.random().toString(36).slice(2, 8)}.${avoidTxt()}
+Then write 13 questions:
+- 5 True/False/Not Given statements (at least one of each answer; Not Given means the passage does not say),
+- 4 matching-headings items: a list of 7 headings (roman numerals i-vii) and 4 paragraphs to match,
+- 4 sentence-completion items with 4 word options each, taken from the passage.
+Return ONLY JSON: {"title":"...","paras":["A text","B text",...],"tfng":[{"s":"statement","a":"True|False|Not Given","x":"why, citing the paragraph"}],"heads":["i ...","ii ...",...],"hm":[{"p":"B","h":0,"x":"why"}],"comp":[{"s":"sentence with _____","o":["w1","w2","w3","w4"],"a":0,"x":"why"}]}`);
+  const paras = (r.paras || []).map(String).filter(Boolean);
+  if (paras.length < 4) throw {code: 'bad'};
+  const text = paras.join('\n\n'), lab = ['True', 'False', 'Not Given'];
+  const tf = (r.tfng || []).filter(x => x && x.s && lab.includes(x.a));
+  const heads = (r.heads || []).map(String), hm = (r.hm || []).filter(x => x && x.p && Number.isInteger(x.h) && x.h >= 0 && x.h < heads.length);
+  const comp = (r.comp || []).filter(okItem2);
+  onStep && onStep('Checking the answers for passage ' + n + '…');
+  let ck = null;
+  try { ck = await ai(`Read the passage and answer. Return ONLY JSON {"tf":["True|False|Not Given" for each statement in order],"hm":[0-based heading index for each paragraph in order]}.
+PASSAGE:\n${text}\nSTATEMENTS:\n${tf.map((x, i) => (i + 1) + '. ' + x.s).join('\n')}\nHEADINGS:\n${heads.map((h, i) => i + ') ' + h).join('\n')}\nPARAGRAPHS TO MATCH: ${hm.map(x => x.p).join(', ')}`); } catch (e) { if (e && e.code === 'rate_limited') throw e; }
+  const tfOk = tf.filter((x, i) => !ck || !ck.tf || ck.tf[i] === x.a), hmOk = hm.filter((x, i) => !ck || !ck.hm || Number(ck.hm[i]) === x.h);
+  const items = [
+    ...tfOk.map(x => ({q: x.s, o: lab, a: lab.indexOf(x.a), x: String(x.x || ''), keep: true, sub: 'True / False / Not Given'})),
+    ...hmOk.map(x => ({q: 'Choose the best heading for paragraph ' + x.p, o: heads, a: x.h, x: String(x.x || ''), keep: true, sub: 'Matching headings'})),
+    ...comp.map(x => ({q: x.s, o: x.o.map(String), a: x.a, x: String(x.x || ''), sub: 'Sentence completion: choose the word from the passage'}))
+  ].map(it => Object.assign(it, {ctx: (r.title ? r.title + '\n\n' : '') + text, ai: 'read'}));
+  if (items.length < 6) throw {code: 'bad'};
+  markTopic('rd:' + tkey(r.title || paras[0].slice(0, 60)), r.title || paras[0].slice(0, 60));
+  return {title: String(r.title || 'Reading passage'), items};
+}
+const okItem2 = x => x && x.s && Array.isArray(x.o) && x.o.length >= 3 && Number.isInteger(x.a) && x.a >= 0 && x.a < x.o.length;
+let RL = null;
+SCR.rlab = () => `${backBtn()}<div class="card"><h2>${RL.k === 'listen' ? 'IELTS Listening lab' : 'IELTS Reading lab'}</h2>
+  <p class="mut">${RL.k === 'listen' ? 'AI writes a new recording each time and your phone reads it aloud (two speakers get different voices). Read the questions first, then listen. The real test plays each recording only once.' : 'AI writes a new full-length passage (about 800 words) with real IELTS question types. Each answer is checked a second time by the AI.'}</p>
+  ${!CAP.sample ? `<p>${NOAI}</p>` : RL.busy ? `<p><b>${esc(RL.msg || 'Working…')}</b> This can take up to a minute.</p>` : RL.k === 'listen'
+    ? `<div class="grid">${[1, 2, 3, 4].map(s => tile('lxgo', 'S' + s, 'Section ' + s, ['', 'Everyday conversation (form or notes)', 'One speaker, everyday topic', 'Students and tutor discussing', 'Academic lecture'][s], String(s))).join('')}</div><div class="btns"><button class="btn" data-act="lxgo" data-arg="mock">Full Listening test: 4 sections, 40 questions</button></div>`
+    : `<div class="btns"><button class="btn alt" data-act="rdgo" data-arg="1">One passage (20 minutes)</button><button class="btn" data-act="rdgo" data-arg="mock">Full Reading test: 3 passages, 60 minutes</button></div>`}
+  ${RL.k === 'listen' ? '<p class="small mut">Use the Cambridge IELTS books too: they have real recordings with real accents.</p>' : '<p class="small mut">Not real past papers. Use the Cambridge IELTS books for real tests too.</p>'}</div>`;
+async function rdGo(arg) {
+  if (RL.busy) return; RL.busy = true; RL.msg = ''; render();
+  const step = m => { RL.msg = m; if (cur.scr === 'rlab') render(); };
+  try {
+    if (arg === 'mock') {
+      const ps = []; for (let i = 1; i <= 3; i++) ps.push(await aiPassage(i, step));
+      const items = ps.flatMap((p, i) => p.items.map(it => Object.assign(it, {sub: 'Passage ' + (i + 1) + ' · ' + it.sub})));
+      RL.busy = false;
+      startQuiz({title: 'IELTS Reading mock', items, mins: 60, area: 'reading', mission: 'skill', mock: 'read'});
+    } else {
+      const p = await aiPassage(1, step); RL.busy = false;
+      startQuiz({title: p.title, items: p.items, mins: 20, area: 'reading', mission: 'skill', mock: 'read1'});
+    }
+  } catch (e) { RL.busy = false; toast(e && e.code === 'bad' ? 'The passage did not come out right. Try again.' : aiErr(e)); render(); }
+}
+
+/* ---------- IELTS Listening (AI) ---------- */
+async function aiSection(s, onStep) {
+  onStep && onStep('Writing section ' + s + '…');
+  const kind = ['', 'Section 1: a phone or face-to-face conversation between two people in an everyday social context (booking, enquiry, registration) where the listener completes a form or notes with names, numbers, dates and addresses', 'Section 2: one speaker giving information on an everyday topic (a tour, a facility, an event, a local service)', 'Section 3: two or three students and/or a tutor discussing an assignment or project', 'Section 4: a university lecture on an academic topic'][s];
+  const r = await ai(`Write an original IELTS Listening ${kind}. About 550-700 words of natural spoken English, with the small self-corrections and distractors real IELTS uses (for example a speaker gives one date then corrects it). Random seed ${Math.random().toString(36).slice(2, 8)}.${avoidTxt()}
+Then write 10 multiple-choice questions (3 or 4 options each) in the same order as the information appears in the recording. Answers must be clearly stated in the script.
+Return ONLY JSON: {"title":"short title","speakers":["A","B"],"lines":[{"sp":"A","t":"what they say"}],"q":[{"q":"question","o":["..","..",".."],"a":0}]}`);
+  const lines = (r.lines || []).filter(l => l && l.t).map(l => ({sp: String(l.sp || 'A'), t: String(l.t)}));
+  const qs = (r.q || []).filter(x => x && x.q && Array.isArray(x.o) && x.o.length >= 3 && Number.isInteger(x.a) && x.a >= 0 && x.a < x.o.length);
+  if (lines.length < 3 || qs.length < 5) throw {code: 'bad'};
+  markTopic('ls:' + tkey(r.title || lines[0].t), r.title || lines[0].t);
+  return {s, title: String(r.title || 'Section ' + s), lines, qs, text: lines.map(l => l.t).join(' ')};
+}
+let LX = null, LXstop = false;
+async function sayLine(text, pitch, rate) {
+  const r = (rate || 1) * (S.rate || 1);
+  if (CAP.tts) { try { await CAP.tts.speak(text, {rate: Math.min(1.5, Math.max(.7, r)), pitch, language: 'en'}); return; } catch (e) { return; } }
+  if (!('speechSynthesis' in window)) return;
+  await new Promise(res => { const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = r * .95; u.pitch = pitch; u.onend = u.onerror = res; speechSynthesis.speak(u); });
+}
+async function playSection(i, rate) {
+  const sec = LX.secs[i]; if (!sec) return; stopSay(); LXstop = false;
+  const sps = [...new Set(sec.lines.map(l => l.sp))], pitches = [1, .8, 1.2, .9];
+  toast('Playing section ' + sec.s);
+  for (const l of sec.lines) { if (LXstop) break; await sayLine(l.t, pitches[sps.indexOf(l.sp) % 4], rate); }
+}
+const lxHead = it => { const sec = LX.secs[it.si]; return `<div class="card" style="margin:0 0 8px;padding:10px"><b>Section ${sec.s}: ${esc(sec.title)}</b><div class="btns" style="margin:6px 0"><button class="btn" data-act="lxplay" data-arg="${it.si}">Play</button><button class="btn alt" data-act="lxplay" data-arg="${it.si}s">Play slowly</button><button class="btn ghost" data-act="lxstop">Stop</button></div>
+  <details><summary class="small mut">Read all questions for this section first</summary><ol class="small">${sec.qs.map(q => `<li>${esc(q.q)}</li>`).join('')}</ol></details>
+  ${Q && Q.done ? '' : ''}</div>`; };
+async function lxGo(arg) {
+  if (RL.busy) return; RL.busy = true; RL.msg = ''; render();
+  const step = m => { RL.msg = m; if (cur.scr === 'rlab') render(); };
+  try {
+    const list = arg === 'mock' ? [1, 2, 3, 4] : [+arg], secs = [];
+    for (const s of list) secs.push(await aiSection(s, step));
+    LX = {secs}; RL.busy = false;
+    const items = secs.flatMap((sec, si) => sec.qs.map(q => ({q: String(q.q), o: q.o.map(String), a: q.a, si, x: 'Check the transcript after the test.', sub: 'Section ' + sec.s})));
+    startQuiz({title: arg === 'mock' ? 'IELTS Listening mock' : 'Listening · Section ' + arg, items, head: lxHead, area: 'listening', mission: 'skill', mock: arg === 'mock' ? 'listen' : 'listen1',
+      foot: () => `<details style="margin-top:12px"><summary>Show the transcripts</summary>${LX.secs.map(sec => `<div class="ctx" style="margin-top:8px"><b>Section ${sec.s}: ${esc(sec.title)}</b><br>${sec.lines.map(l => esc(l.sp) + ': ' + esc(l.t)).join('<br>')}</div>`).join('')}</details>`});
+  } catch (e) { RL.busy = false; toast(e && e.code === 'bad' ? 'The recording did not come out right. Try again.' : aiErr(e)); render(); }
+}
+
+/* ---------- IBA full mock ---------- */
+let MK = null;
+SCR.mock = () => `${backBtn('iba')}<div class="card"><h2>IBA written mock</h2><p class="mut">About 60 multiple-choice questions in 60 minutes: about 25 English, 20 Maths and 15 Analytical (fewer if your question bank is still small). This is a practice format; check the latest IBA admission circular for the real number of questions, time and any written part.</p>
+  ${MK && MK.busy ? `<p><b>${esc(MK.msg || 'Preparing…')}</b> This can take up to a minute.</p>` : `<div class="btns">${CAP.sample ? '<button class="btn" data-act="mkgo" data-arg="ai">Start with fresh AI questions</button>' : ''}<button class="btn ${CAP.sample ? 'ghost' : ''}" data-act="mkgo" data-arg="built">Start with saved questions</button></div>`}
+  <p class="small mut">Your score is saved, so you can compare mocks in Skills → Progress.</p></div>`;
+async function mkGo(arg) {
+  if (MK && MK.busy) return; MK = {busy: true, msg: ''}; render();
+  const step = m => { MK.msg = m; if (cur.scr === 'mock') render(); };
+  let fm = [], fa = [];
+  try { if (arg === 'ai') { fm = await aiQs('math', weakTopics('math', 5), 10, m => step('Maths: ' + m)); fa = await aiQs('analytical', weakTopics('analytical', 4), 6, m => step('Analytical: ' + m)); } }
+  catch (e) { toast('Some AI questions failed, so saved questions fill the gap.'); }
+  const fill = (fresh, bank, n) => shuffle([...fresh, ...shuffle(bank)]).slice(0, n);
+  const eng = shuffle([...ibaItems(FF.ibaEng, 14), ...extraItems('english').slice(-6), ...G.syn().slice(0, 3), ...G.analogy().slice(0, 3), ...G.gap().slice(0, 3)]).slice(0, 25).map(x => Object.assign(x, {sub: 'English' + (x.sub ? ' · ' + x.sub : '')}));
+  const math = fill(fm, [...ibaItems(FF.math, 20), ...extraItems('math').slice(-20)], 20).map(x => Object.assign(x, {sub: 'Maths' + (x.sub ? ' · ' + x.sub : '')}));
+  const ana = fill(fa, [...ibaItems(FF.analytical, 15), ...extraItems('analytical').slice(-15)], 15).map(x => Object.assign(x, {sub: 'Analytical' + (x.sub ? ' · ' + x.sub : '')}));
+  MK.busy = false;
+  startQuiz({title: 'IBA written mock', items: [...eng, ...math, ...ana], mins: 60, area: 'iba', mission: 'iba', mock: 'iba'});
+}
+
+/* ---------- Writing: AI tasks with charts ---------- */
+function chartSvg(c) {
+  const W0 = 340, H0 = 220, L = 42, B = 40, T0 = 14, R0 = 8, pw = W0 - L - R0, ph = H0 - T0 - B;
+  const all = c.series.flatMap(s => s.data.map(Number)), raw = Math.max(...all, 1) * 1.05, mg = Math.pow(10, Math.floor(Math.log10(raw))), mx = [1, 2, 2.5, 4, 5, 10].map(f => f * mg).find(v => v >= raw), cols = ['#0B6E4F', '#E0A100', '#3B6FB6', '#C0392B'];
+  const y = v => T0 + ph - v / mx * ph, n = c.labels.length;
+  const ticks = [0, .25, .5, .75, 1].map(f => `<line x1="${L}" x2="${W0 - R0}" y1="${y(mx * f)}" y2="${y(mx * f)}" stroke="#ddd"/><text x="${L - 4}" y="${y(mx * f) + 3}" font-size="9" text-anchor="end" fill="#666">${Math.round(mx * f)}</text>`).join('');
+  const xl = c.labels.map((l, i) => `<text x="${L + pw * (i + .5) / n}" y="${H0 - B + 13}" font-size="9" text-anchor="middle" fill="#444">${esc(String(l).slice(0, 10))}</text>`).join('');
+  let marks = '';
+  if (c.type === 'line') marks = c.series.map((s, si) => `<polyline fill="none" stroke="${cols[si % 4]}" stroke-width="2" points="${s.data.map((v, i) => (L + pw * (i + .5) / n) + ',' + y(+v)).join(' ')}"/>${s.data.map((v, i) => `<circle cx="${L + pw * (i + .5) / n}" cy="${y(+v)}" r="2.5" fill="${cols[si % 4]}"/>`).join('')}`).join('');
+  else { const g = pw / n, bw = g * .8 / c.series.length; marks = c.series.map((s, si) => s.data.map((v, i) => `<rect x="${L + g * i + g * .1 + bw * si}" y="${y(+v)}" width="${bw - 1}" height="${T0 + ph - y(+v)}" fill="${cols[si % 4]}"/>`).join('')).join(''); }
+  const leg = c.series.map((s, si) => `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><i style="width:10px;height:10px;background:${cols[si % 4]};display:inline-block"></i>${esc(s.name)}</span>`).join('');
+  return `<div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;margin:10px 0;color:#222"><div style="font-weight:700;font-size:13px;text-align:center">${esc(c.title)}</div><svg viewBox="0 0 ${W0} ${H0}" style="width:100%;height:auto">${ticks}${marks}${xl}<text x="10" y="${T0 + ph / 2}" font-size="9" fill="#666" transform="rotate(-90 10 ${T0 + ph / 2})" text-anchor="middle">${esc(c.unit || '')}</text></svg><div class="small" style="text-align:center">${leg}</div></div>`;
+}
+async function aiWriteTask(kind) {
+  if (!CAP.sample) return toast(NOAI);
+  toast('Writing a new task…');
+  try {
+    let p = null;
+    if (kind === 't1') {
+      const r = await ai(`Create one original IELTS Academic Writing Task 1 chart task. Choose "bar" or "line". Realistic data on a varied topic (not business marketing), 4-7 categories or years, 2-3 series, numbers that show clear trends and comparisons. Random seed ${Math.random().toString(36).slice(2, 8)}.${avoidTxt()}
+Return ONLY JSON: {"type":"bar|line","title":"chart title","unit":"unit for the y-axis","labels":["..."],"series":[{"name":"...","data":[numbers]}],"task":"The chart below shows ... Summarise the information by selecting and reporting the main features, and make comparisons where relevant."}`);
+      const ok = r && Array.isArray(r.labels) && Array.isArray(r.series) && r.series.length && r.series.every(s => Array.isArray(s.data) && s.data.length === r.labels.length && s.data.every(v => isFinite(+v)));
+      if (!ok) throw {code: 'bad'};
+      p = {k: 'IELTS Task 1 (Academic, AI chart)', t: String(r.task), min: 150, chart: {type: r.type === 'line' ? 'line' : 'bar', title: String(r.title || ''), unit: String(r.unit || ''), labels: r.labels.map(String), series: r.series.slice(0, 4).map(s => ({name: String(s.name), data: s.data.map(Number)}))}};
+    } else if (kind === 'gt1') {
+      const r = await ai(`Write one original IELTS General Training Writing Task 1 letter task (formal, semi-formal or informal), with the usual three bullet points. Everyday situation. Random seed ${Math.random().toString(36).slice(2, 8)}.${avoidTxt()} Return ONLY JSON: {"t":"full task text including 'In your letter' and the three bullet points"}`);
+      if (!r || !r.t) throw {code: 'bad'}; p = {k: 'IELTS General Task 1 (letter, AI)', t: String(r.t), min: 150};
+    } else {
+      const r = await ai(`Write one original IELTS Writing Task 2 question. ${levelGuide()} Use one of the real types (opinion, discuss both views, problem-solution, advantages-disadvantages, two-part question). Random seed ${Math.random().toString(36).slice(2, 8)}.${avoidTxt()} Return ONLY JSON: {"t":"full task text"}`);
+      if (!r || !r.t) throw {code: 'bad'}; p = {k: 'IELTS Task 2 (AI)', t: String(r.t), min: 250};
+    }
+    markTopic('wr:' + tkey(p.t), p.t.slice(0, 100));
+    WR = {i: -1, p, text: '', fb: '', busy: false}; open('write');
+  } catch (e) { toast(e && e.code === 'bad' ? 'The task did not come out right. Try again.' : aiErr(e)); }
+}
+
+/* ---------- Viva on a news headline ---------- */
+async function caNews() {
+  const t = ($('#news') || {}).value || ''; if (wc(t) < 4) return toast('Paste a headline or a short summary first');
+  if (!CAP.sample) return toast(NOAI);
+  toast('Dean is reading the news…');
+  try {
+    const r = await ai(`You are Dean Chowdhury, an IBA (University of Dhaka) MBA viva panelist. The candidate pasted this news item: """${t.slice(0, 1500)}""". Use ONLY the facts in it; do not add facts or numbers. Ask ONE sharp opening viva question about it that needs an opinion, reasons and a link to business, the economy or management in Bangladesh. Return ONLY JSON: {"q":"question"}`);
+    V = {msgs: [{r: 'dean', t: 'Let us talk about this news: “' + t.slice(0, 160) + (t.length > 160 ? '…' : '') + '”. ' + String(r.q || '')}], text: '', busy: false};
+    open('viva');
+  } catch (e) { toast(aiErr(e)); }
+}
+
+/* ---------- Pronunciation: say-a-word check ---------- */
+const WC_EXTRA = ['very', 'world', 'three', 'thirty', 'thank', 'vegetable', 'comfortable', 'zero', 'jealous', 'measure', 'ship', 'sheep', 'full', 'fool', 'law', 'low', 'wet', 'vet', 'clothes', 'months', 'February', 'Wednesday', 'island', 'receipt', 'develop', 'hotel', 'event', 'pizza', 'school', 'stress'];
+let WCK = null;
+const wcWords = () => [...new Set([...FF.pairs.flatMap(p => [p[0], p[1]]), ...FF.stress.map(s => s[0].replace(/·/g, '')), ...WC_EXTRA])];
+SCR.wcheck = () => {
+  const w = WCK.list[WCK.i];
+  return `${backBtn('speak')}<div class="card"><span class="pill">Say-a-word check · ${WCK.ok}/${WCK.tries} recognised</span><h2 style="margin-top:12px;font-size:34px">${esc(w)}</h2>
+  <p class="small mut">Tap Hear, then tap Talk and say the word once, clearly. If your phone writes the same word, it understood you. This catches clear mistakes (v/w, z/j, th, s/sh) but cannot judge your accent.</p>
+  <div class="btns"><button class="btn ghost" data-act="sayw" data-arg="${esc(w)}">Hear</button><button class="mic${DICT.on ? ' on' : ''}" data-act="wcmic">Talk</button><button class="btn ghost" data-act="wcnext">Next word</button></div>
+  <div id="wcres">${WCK.res || ''}</div></div>`;
+};
+const wcTarget = {
+  partial(t) { const e = $('#wcres'); if (e) e.innerHTML = `<p class="mut">Hearing: ${esc(t)}</p>`; },
+  final(t) {
+    const w = WCK.list[WCK.i], heard = String(t || '').toLowerCase(), ok = heard.split(/[^a-z']+/).includes(w.toLowerCase());
+    if (CAP.dict) CAP.dict.stop().catch(() => {});
+    WCK.tries++; if (ok) { WCK.ok++; addXP(3); }
+    WCK.res = ok ? `<div class="explain"><b>✓ Recognised.</b> Your phone heard “${esc(t)}”.</div>` : `<div class="explain" style="border-color:var(--red)"><b>Not recognised.</b> Your phone heard “${esc(t)}”. Tap Hear, copy the mouth shape, and try again.</div>`;
+    if (WCK.tries >= 5) mission('sound');
+    render();
+  },
+  idle() {}
+};
+
 /* ================= actions ================= */
 const ACT = {
   tab: a => go(a), tab2: a => open(a),
@@ -847,7 +1100,7 @@ const ACT = {
   levelup: () => { const t = tierOf(S.level + 1); const old = S.level; S.level = S.level + 1; const items = shuffle([...G.syn().slice(0, 3), ...G.gap().slice(0, 2), ...ibaItems(FF.ibaEng, 3, a => a[4] === t || a[4] === t - 1), ...ibaItems(FF.math, 2)]).slice(0, 10); S.level = old; startQuiz({title: 'Level-up challenge', items, levelUp: true, area: 'level'}); },
   vq: k => startQuiz({title: {meaning: 'Meaning match', syn: 'Synonyms', ant: 'Antonyms', gap: 'Fill the gap', analogy: 'Analogies', idiom: 'Idioms', mixed: 'Mixed boss round'}[k], gen: G[k], mission: 'words', area: 'words', onWrong: it => { if (it.word && S.srs[it.word]) { S.srs[it.word].b = 1; S.srs[it.word].due = today(); } }}),
   iq: k => startQuiz({title: {english: 'English sprint', correction: 'Sentence correction', errors: 'Error spotting', completion: 'Sentence completion', analogy: 'Analogies', math: 'Maths sprint', ds: 'Data sufficiency', analytical: 'Analytical', mock: 'Mock test'}[k], gen: IB[k], mission: 'iba', area: ['math', 'ds'].includes(k) ? 'math' : k === 'analytical' ? 'analytical' : 'english', mins: k === 'mock' ? 30 : 0}),
-  qpick: i => { if (Q.picked != null) return; const it = Q.items[Q.i]; Q.picked = +i; const ok = Q.picked === it.a; if (ok) { Q.score++; Q.combo++; Q.best = Math.max(Q.best, Q.combo); const x = 10 + (Q.combo >= 3 ? 5 : 0); Q.xp += x; addXP(x); } else { Q.combo = 0; Q.wrong.push(it); Q.onWrong && Q.onWrong(it); } stat(Q.area || 'other', ok); save(); render(); },
+  qpick: i => { if (Q.picked != null) return; const it = Q.items[Q.i]; Q.picked = +i; const ok = Q.picked === it.a; if (it.tp) { S.mt = S.mt || {}; const mm = S.mt[it.tp] = S.mt[it.tp] || {c: 0, t: 0}; mm.t++; if (ok) mm.c++; } if (ok) { Q.score++; Q.combo++; Q.best = Math.max(Q.best, Q.combo); const x = 10 + (Q.combo >= 3 ? 5 : 0); Q.xp += x; addXP(x); } else { Q.combo = 0; Q.wrong.push(it); Q.onWrong && Q.onWrong(it); } stat(Q.area || 'other', ok); save(); render(); },
   qnext: () => { Q.i++; Q.picked = null; if (Q.i >= Q.items.length) finishQuiz(); else render(); },
   qthen: () => Q.then && Q.then(),
   qagain: () => startQuiz(Object.assign({}, Q, {items: null, done: false})),
@@ -870,6 +1123,20 @@ const ACT = {
   spsay: () => say(SP.ask || SP.title),
   spsaymodel: () => say(SP.modelText || ''),
   wktest: () => wkStart(),
+  labopen: k => { LAB = {k, busy: false}; open('lab'); },
+  labgo: a => labGo(a),
+  rlabopen: k => { RL = {k, busy: false}; open('rlab'); },
+  rdgo: a => rdGo(a),
+  lxgo: a => lxGo(a),
+  lxplay: a => playSection(parseInt(a), /s$/.test(a) ? .8 : 1),
+  lxstop: () => stopSay(),
+  mkgo: a => mkGo(a),
+  aiw: k => aiWriteTask(k),
+  canews: () => caNews(),
+  wcopen: () => { WCK = {list: shuffle(wcWords()), i: 0, ok: 0, tries: 0, res: ''}; open('wcheck'); },
+  wcmic: () => { if (!CAP.dict) return toast('Speech recognition is not available here'); WCK.res = ''; if (startDict(wcTarget)) refreshMic(); },
+  wcnext: () => { if (DICT.on && CAP.dict) CAP.dict.stop().catch(() => {}); WCK.i = (WCK.i + 1) % WCK.list.length; WCK.res = ''; render(); },
+  qreport: () => { const it = Q.items[Q.i]; if (!it || it.reported) return; it.reported = 1; if (it.ai && S.extra[it.ai]) S.extra[it.ai] = S.extra[it.ai].filter(x => x.q !== it.q); if (Q.picked !== it.a) { Q.score++; Q.wrong = Q.wrong.filter(x => x !== it); } if (it.tp && S.mt[it.tp]) { S.mt[it.tp].t = Math.max(0, S.mt[it.tp].t - 1); if (Q.picked === it.a) S.mt[it.tp].c = Math.max(0, S.mt[it.tp].c - 1); } save(); toast('Thanks. That question is removed and will not count against you.'); render(); },
   wkdone: () => wkFinish(),
   wkres: i => open('wkres', {i: +i}),
   ds: async i => { i = +i; const D = dsSync(); if (i > D.i) return toast('This task unlocks later'); let x = dsStep(i); if (!x) x = await dsAi(i); if (!x) return; const st = FF.daily[x.si]; if (i < DSL.length) markTopic('d:' + tkey(x.t), x.t); newSpeak({tag: 'Daily speaking · Day ' + (i + 1), title: x.t, lines: x.qs, note: st.d + ' Target: about ' + Math.round(st.limit / 60 * 10) / 10 + ' min and ' + st.min + '+ words. Answer the questions in order, like a short talk.', phrases: st.ph, prep: st.prep, limit: st.limit, soft: true, min: st.min, stage: st.n, ask: x.t + '. ' + x.qs.join(' '), mis: 'speak', ds: i}); },

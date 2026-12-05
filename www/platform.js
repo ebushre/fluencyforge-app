@@ -48,7 +48,7 @@ window.FF_STANDALONE = true;
 
   /* ---------- text to speech ---------- */
   const tts = TTS ? {
-    speak: async (text, o) => { await TTS.speak({text: String(text).slice(0, 3000), lang: 'en-GB', rate: (o && o.rate) || 1, pitch: 1, volume: 1, category: 'playback', queueStrategy: 0}); },
+    speak: async (text, o) => { await TTS.speak({text: String(text).slice(0, 3000), lang: 'en-GB', rate: (o && o.rate) || 1, pitch: (o && o.pitch) || 1, volume: 1, category: 'playback', queueStrategy: 0}); },
     stop: () => TTS.stop().catch(() => {})
   } : null;
 
