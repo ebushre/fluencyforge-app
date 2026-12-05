@@ -22,13 +22,14 @@ window.FF_STANDALONE = true;
     const list = [...new Set([saved, ...MODELS].filter(Boolean))];
     let lastErr = {code: 'unavailable'};
     for (const m of list) {
-      let res;
+      let res; const ctl = new AbortController(), tmr = setTimeout(() => ctl.abort(), (opts && opts.timeout) || 70000);
       try {
         res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', {
           method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
-          body: JSON.stringify(opts && opts.search ? {contents: [{role: 'user', parts: [{text: input}]}], tools: [{google_search: {}}], generationConfig: {temperature: 0.3}} : {contents: [{role: 'user', parts: [{text: input}]}], generationConfig: {responseMimeType: 'application/json', temperature: 0.9}})
+          signal: ctl.signal, body: JSON.stringify(opts && opts.search ? {contents: [{role: 'user', parts: [{text: input}]}], tools: [{google_search: {}}], generationConfig: {temperature: 0.3}} : {contents: [{role: 'user', parts: [{text: input}]}], generationConfig: {responseMimeType: 'application/json', temperature: 0.9}})
         });
-      } catch (e) { throw {code: 'offline', message: 'No internet connection'}; }
+      } catch (e) { clearTimeout(tmr); if (ctl.signal.aborted) throw {code: 'timeout'}; throw {code: 'offline', message: 'No internet connection'}; }
+      clearTimeout(tmr);
       if (res.status === 404) { lastErr = {code: 'no_model'}; continue; }
       if (res.status === 429) throw {code: 'rate_limited'};
       if (res.status === 400 || res.status === 401 || res.status === 403) {

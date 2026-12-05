@@ -100,7 +100,7 @@ async function ai(prompt) {
 }
 const SA = !!window.FF_STANDALONE;
 const NOAI = SA ? 'AI is off. Add your free Gemini key in Skills → Settings to turn it on.' : 'AI feedback appears when this app is opened from claude.ai while signed in.';
-const aiErr = e => e && e.code === 'no_key' ? NOAI : e && e.code === 'bad_key' ? 'Your Gemini key was refused. Check it in Skills → Settings.' : e && e.code === 'rate_limited' ? 'The AI coach is busy. Wait a minute and try again.' : e && e.code === 'not_granted' ? 'AI feedback is turned off for this page.' : 'AI feedback did not load. Try again.';
+const aiErr = e => e && e.code === 'no_key' ? NOAI : e && e.code === 'bad_key' ? 'Your Gemini key was refused. Check it in Skills → Settings.' : e && e.code === 'rate_limited' ? 'The AI coach is busy. Wait a minute and try again.' : e && e.code === 'not_granted' ? 'AI feedback is turned off for this page.' : e && e.code === 'timeout' ? 'The AI took too long to answer. Try again.' : e && e.code === 'offline' ? 'No internet connection. Check it and try again.' : 'AI feedback did not load. Try again.';
 
 /* ================= xp, missions, streak ================= */
 let toastT;
@@ -1128,47 +1128,74 @@ async function fetchHeadlines() {
 let NW = {busy: false, msg: '', open: null};
 const newsToday = () => S.news && S.news.d === today() ? S.news : null;
 async function prepNews(force) {
-  if (NW.busy || (newsToday() && !force) || !CAP.sample) return;
-  NW.busy = true; NW.msg = 'Downloading today’s headlines…'; if (cur.scr === 'news') render();
+  if (NW.busy || !CAP.sample) return;
+  const N0 = newsToday();
+  if (N0 && N0.stories && N0.stories.length && N0.gk && N0.gk.length && !force) return;
+  const myRun = NW.run = (NW.run || 0) + 1;
+  NW.busy = true; NW.t0 = Date.now(); NW.msg = 'Downloading today’s headlines…'; const rr = () => { if (cur.scr === 'news') render(); }; rr();
   try {
-    let items = await fetchHeadlines(), via = 'feeds';
-    if (items.length < 8 && SA && FFPlat.search) {
-      NW.msg = 'Searching the news with Google…'; if (cur.scr === 'news') render();
-      const r = await FFPlat.search(`Use Google Search to find today's (${today()}) most important news. Return ONLY a JSON array of up to 30 items: [{"cat":"bd|world|biz","title":"headline","desc":"one factual sentence","src":"news outlet"}]. Include about 12 Bangladesh, 12 world and 6 business/economy items. Only real, current news from reliable outlets.`);
-      items = (Array.isArray(r) ? r : []).filter(x => x && x.title && ['bd', 'world', 'biz'].includes(x.cat)).map(x => ({cat: x.cat, title: String(x.title), desc: String(x.desc || ''), src: String(x.src || ''), link: ''}));
-      via = 'search';
+    let items = S.newsRaw && S.newsRaw.d === today() && !force ? S.newsRaw.items : null, via = S.newsRaw && S.newsRaw.via || 'feeds';
+    if (!items) {
+      items = await fetchHeadlines(); via = 'feeds';
+      if (items.length < 8 && SA && FFPlat.search) {
+        NW.msg = 'Searching the news with Google…'; rr();
+        const r = await FFPlat.search(`Use Google Search to find today's (${today()}) most important news. Return ONLY a JSON array of up to 30 items: [{"cat":"bd|world|biz","title":"headline","desc":"one factual sentence","src":"news outlet"}]. Include about 12 Bangladesh, 12 world and 6 business/economy items. Only real, current news from reliable outlets.`);
+        items = (Array.isArray(r) ? r : []).filter(x => x && x.title && ['bd', 'world', 'biz'].includes(x.cat)).map(x => ({cat: x.cat, title: String(x.title), desc: String(x.desc || ''), src: String(x.src || ''), link: ''}));
+        via = 'search';
+      }
+      if (items.length < 5) throw {code: 'nonews'};
+      S.newsRaw = {d: today(), via, items: items.map(x => ({cat: x.cat, title: x.title, desc: x.desc.slice(0, 200), src: x.src, link: x.link}))}; save();
     }
-    if (items.length < 5) throw {code: 'nonews'};
-    NW.msg = 'Explaining the news in simple English…'; if (cur.scr === 'news') render();
-    const list = items.map((x, i) => `${i}. [${x.cat}] ${x.title}${x.desc ? ' — ' + x.desc : ''} (${x.src})`).join('\n');
-    const r = await ai(`You are a news explainer for ${NM()}, a Bangla-speaking university student in Dhaka preparing for the IBA (Dhaka University) MBA viva and IELTS. Below are today's real headlines (${today()}). Use ONLY the facts in them for the news. Do not invent numbers, names or events. If a headline is unclear, skip it.
+    if (NW.run !== myRun) return;
+    let N = newsToday();
+    if (!N || !N.stories || !N.stories.length || force) {
+      NW.msg = 'Explaining the stories in simple English…'; rr();
+      const list = items.map((x, i) => `${i}. [${x.cat}] ${x.title}${x.desc ? ' — ' + x.desc.slice(0, 160) : ''}`).join('\n');
+      const r = await ai(`Today's real headlines (${today()}) for a Bangla-speaking student in Dhaka preparing for the IBA MBA viva:
 ${list}
-Choose the most important stories: 4 Bangladesh, 4 world, 3 business/economy (skip crime, celebrity gossip and sport unless very big). For each story write simple English.
-Also write 5 general-knowledge facts linked to today's stories. These must be stable background knowledge (what an organisation does, where a place is, what an economic term means, a key historical fact, a country's capital or currency). Never state who currently holds an office unless today's headline says it.
-Return ONLY JSON:
-{"bd":[S],"world":[S],"biz":[S],"gk":[{"f":"fact in 1-2 sentences","q":"MCQ question testing the fact","o":["..","..","..",".."],"a":0}],"quiz":[{"q":"question about today's stories","o":["..","..","..",".."],"a":0,"x":"short explanation"}],"viva":["3 IBA viva questions on today's news"]}
-where S = {"i":headline number,"h":"short simple headline","sum":"2-3 sentence summary using only the headline facts","why":"1 sentence: why it matters for Bangladesh, business or ordinary people","term":"a key word or concept in the story","meaning":"its meaning in simple English"}. Give 5 quiz questions.`);
-    const stories = ['bd', 'world', 'biz'].flatMap(c => (r[c] || []).filter(s => s && s.h && s.sum).slice(0, 4).map(s => { const src = items[s.i] || {}; return {c, h: String(s.h), sum: String(s.sum), why: String(s.why || ''), term: String(s.term || ''), meaning: String(s.meaning || ''), src: src.src || '', link: src.link || '', title: src.title || ''}; }));
-    if (stories.length < 4) throw {code: 'bad'};
-    const gk = (r.gk || []).filter(g => g && g.f && okItem(g)).map(g => ({f: String(g.f), q: String(g.q), o: g.o.map(String), a: g.a}));
-    const quiz = (r.quiz || []).filter(okItem).map(q => ({q: String(q.q), o: q.o.map(String), a: q.a, x: String(q.x || '')}));
-    S.news = {d: today(), via, stories, gk, quiz, viva: (r.viva || []).map(String).slice(0, 3), read: false};
-    S.newsArc = [{d: today(), stories: stories.map(s => ({c: s.c, h: s.h, sum: s.sum}))}, ...(S.newsArc || []).filter(a => a.d !== today())].slice(0, 14);
-    S.gkBank = [...(S.gkBank || []), ...gk.map(g => Object.assign({d: today()}, g)), ...quiz.map(q => Object.assign({d: today(), news: 1}, q))].slice(-300);
+Pick the most important: 4 Bangladesh [bd], 4 world [world], 3 business/economy [biz]. Skip crime, celebrity and sport unless very big. Use ONLY facts in the headlines; never invent numbers or names. Simple English, short.
+Return ONLY JSON: {"s":[{"i":headline number,"c":"bd|world|biz","h":"short headline","sum":"2 sentences","why":"1 sentence: why it matters","term":"key word","meaning":"its meaning"}]}`);
+      const arr = Array.isArray(r) ? r : r.s || r.stories || [];
+      const stories = arr.filter(x => x && x.h && x.sum).slice(0, 12).map(x => { const src = items[x.i] || {}; const c = ['bd', 'world', 'biz'].includes(x.c) ? x.c : src.cat || 'world'; return {c, h: String(x.h), sum: String(x.sum), why: String(x.why || ''), term: String(x.term || ''), meaning: String(x.meaning || ''), src: src.src || '', link: src.link || ''}; });
+      if (stories.length < 3) throw {code: 'bad'};
+      N = S.news = {d: today(), via, stories, gk: [], quiz: [], viva: []};
+      S.newsArc = [{d: today(), stories: stories.map(x => ({c: x.c, h: x.h, sum: x.sum}))}, ...(S.newsArc || []).filter(x => x.d !== today())].slice(0, 14);
+      save(); rr();
+    }
+    if (NW.run !== myRun) return;
+    NW.msg = 'Making your GK facts and quiz…'; rr();
+    const r2 = await ai(`Today's news stories:
+${N.stories.map((x, i) => (i + 1) + '. ' + x.h + ': ' + x.sum).join('\n')}
+Write for an IBA MBA candidate in Bangladesh, in simple English:
+- 5 general-knowledge facts linked to these stories. Stable background only (what an organisation does, where a place is, what an economic term means, history, capitals, currencies). Never say who currently holds an office unless the story says it. Each with a 4-option MCQ.
+- 5 MCQs testing today's stories (answers must come from the stories above).
+- 3 IBA viva questions on today's news.
+Return ONLY JSON: {"gk":[{"f":"fact","q":"question","o":["","","",""],"a":0}],"quiz":[{"q":"","o":["","","",""],"a":0,"x":"short explanation"}],"viva":["","",""]}`);
+    const gk = (r2.gk || []).filter(g => g && g.f && okItem(g)).map(g => ({f: String(g.f), q: String(g.q), o: g.o.map(String), a: g.a}));
+    const quiz = (r2.quiz || []).filter(okItem).map(q => ({q: String(q.q), o: q.o.map(String), a: q.a, x: String(q.x || '')}));
+    Object.assign(N, {gk, quiz, viva: (r2.viva || []).map(String).slice(0, 3)});
+    S.gkBank = [...(S.gkBank || []).filter(g => g.d !== today()), ...gk.map(g => Object.assign({d: today()}, g)), ...quiz.map(q => Object.assign({d: today(), news: 1}, q))].slice(-300);
     save();
-  } catch (e) { toast(e && e.code === 'nonews' ? 'Could not download the news. Check your internet and try again.' : e && e.code === 'bad' ? 'The news summary did not come out right. Try again.' : aiErr(e)); }
+  } catch (e) { if (NW.run === myRun) toast(e && e.code === 'nonews' ? 'Could not download the news. Check your internet and try again.' : e && e.code === 'bad' ? 'The news summary did not come out right. Tap Try again.' : aiErr(e)); }
+  if (NW.run !== myRun) return;
   NW.busy = false; NW.msg = '';
   if (cur.scr === 'news' || (cur.tab === 'today' && !cur.scr)) render();
 }
 const CATN = {bd: 'Bangladesh', world: 'World', biz: 'Business and economy'};
+function rawHeads() {
+  const R = S.newsRaw && S.newsRaw.d === today() ? S.newsRaw : null; if (!R) return '';
+  return ['bd', 'world', 'biz'].map(c => { const xs = R.items.filter(x => x.cat === c).slice(0, 8); return xs.length ? `<div class="card"><h2>${esc(CATN[c])} headlines</h2>${xs.map(x => `<div class="fix"><b>${esc(x.title)}</b>${x.desc ? `<div class="small">${esc(x.desc)}</div>` : ''}<div class="small mut">${esc(x.src)}${x.link ? ` · <a href="${esc(x.link)}">Full story</a>` : ''}</div></div>`).join('')}</div>` : ''; }).join('');
+}
+SCR.newsAfter = () => { if (NW.busy) ticker = setInterval(() => { const e = $('#nwt'); const s = Math.round((Date.now() - NW.t0) / 1000); if (e) e.textContent = s + ' s'; if (s > 200) { NW.run++; NW.busy = false; toast('That took too long. Tap Try again.'); render(); } }, 1000); };
 SCR.news = () => {
   const N = newsToday();
   const story = (s, i) => `<div class="fix"><span class="pill${s.c === 'bd' ? '' : s.c === 'world' ? ' sun' : ''}" style="font-size:11px">${esc(CATN[s.c])}</span><h3 style="margin:8px 0 4px">${esc(s.h)}</h3><p style="margin:4px 0">${esc(s.sum)}</p>${s.why ? `<p class="small" style="margin:4px 0"><b>Why it matters:</b> ${esc(s.why)}</p>` : ''}${s.term ? `<p class="small mut" style="margin:4px 0"><b>Key term: ${esc(s.term)}</b> — ${esc(s.meaning)}</p>` : ''}
     <div class="btns" style="margin-top:6px"><button class="btn alt" style="min-height:36px" data-act="newsviva" data-arg="${i}">Viva on this</button><button class="btn ghost" style="min-height:36px" data-act="newssay" data-arg="${i}">Listen</button>${s.link ? `<a class="btn ghost" style="min-height:36px" href="${esc(s.link)}">Full story${s.src ? ' · ' + esc(s.src) : ''}</a>` : s.src ? `<span class="small mut">Source: ${esc(s.src)}</span>` : ''}</div></div>`;
   return `${backBtn()}<div class="card"><div class="hero">${dean(70)}<div><h1>Daily news and GK</h1><p class="mut" style="margin:6px 0 0">Today’s real headlines from Bangladesh and the world, explained simply. Read them, learn the key terms, take the quiz, then face Dean’s viva on the news.</p></div></div></div>
-  ${!CAP.sample ? `<div class="card"><p>${NOAI}</p></div>` : NW.busy ? `<div class="card"><p><b>${esc(NW.msg)}</b> This takes about 20–40 seconds.</p></div>` : !N ? `<div class="card"><p>Today’s briefing is not ready yet.</p><button class="btn" data-act="newsget">Get today’s news</button></div>` : `
+  ${NW.busy ? `<div class="card" style="border-color:var(--sun)"><p><b>${esc(NW.msg)}</b> <span id="nwt" class="small mut"></span></p><p class="small mut">Usually 20–60 seconds. You can keep reading the headlines below while you wait.</p><button class="btn ghost" data-act="newsstop">Stop</button></div>` : ''}
+  ${!CAP.sample ? `<div class="card"><p>${NOAI}</p></div>` : !N || !N.stories.length ? (NW.busy ? '' : `<div class="card"><p>${S.newsRaw && S.newsRaw.d === today() ? 'The headlines are ready, but the simple explanations are not.' : 'Today’s briefing is not ready yet.'}</p><button class="btn" data-act="newsget">${S.newsRaw && S.newsRaw.d === today() ? 'Try again' : 'Get today’s news'}</button></div>`) + rawHeads() : `
   <div class="card"><div class="sec-h" style="margin-top:0"><h3>${esc(N.d)}</h3><span class="small mut">${N.via === 'search' ? 'Found with Google Search' : 'From BBC, Dhaka Tribune and Google News'}</span></div>
-  <div class="btns" style="margin-top:0"><button class="btn" data-act="newsquiz">Take today’s news + GK quiz</button><button class="btn ghost" data-act="newsvivaall">Viva on today’s news</button></div></div>
+  <div class="btns" style="margin-top:0">${N.quiz.length || N.gk.length ? '<button class="btn" data-act="newsquiz">Take today’s news + GK quiz</button>' : NW.busy ? '' : '<button class="btn" data-act="newsget">Make the GK quiz</button>'}<button class="btn ghost" data-act="newsvivaall">Viva on today’s news</button></div></div>
   ${['bd', 'world', 'biz'].map(c => { const ss = N.stories.map((s, i) => [s, i]).filter(([s]) => s.c === c); return ss.length ? `<div class="card"><h2>${esc(CATN[c])}</h2>${ss.map(([s, i]) => story(s, i)).join('')}</div>` : ''; }).join('')}
   ${N.gk.length ? `<div class="card"><h2>General knowledge from today’s news</h2>${N.gk.map(g => `<div class="fix">${esc(g.f)}</div>`).join('')}</div>` : ''}
   <div class="card"><p class="small mut">Summaries are made by AI from the headlines only, so tap “Full story” before you quote a fact in your viva. News changes fast: check the latest before your exam.</p><button class="btn ghost" data-act="newsget" data-arg="force">Refresh today’s news</button></div>`}
@@ -1214,10 +1241,11 @@ const ACT = {
   spsaymodel: () => say(SP.modelText || ''),
   wktest: () => wkStart(),
   newsget: a => prepNews(a === 'force'),
+  newsstop: () => { NW.run++; NW.busy = false; render(); },
   newsquiz: () => { const N = newsToday(); if (!N) return; startQuiz({title: 'Today’s news and GK quiz', items: [...N.quiz.map(q => Object.assign({sub: 'Today’s news'}, q)), ...N.gk.map(g => ({q: g.q, o: g.o, a: g.a, x: g.f, sub: 'General knowledge'}))], mission: 'iba', area: 'gk'}); },
   gkrev: () => startQuiz({title: 'GK revision', items: gkItems(S.gkBank || [], 10), mission: 'iba', area: 'gk'}),
   newsviva: i => { const s = newsToday().stories[+i]; caNewsText(s.h + '. ' + s.sum); },
-  newsvivaall: () => { const N = newsToday(); V = {msgs: [{r: 'dean', t: 'Good morning. Let us talk about today’s news. ' + (N.viva[0] || pick(N.stories).h + ': what is your view?')}], text: '', busy: false}; open('viva'); },
+  newsvivaall: () => { const N = newsToday(); V = {msgs: [{r: 'dean', t: 'Good morning. Let us talk about today’s news. ' + ((N.viva || [])[0] || pick(N.stories).h + ': what is your view?')}], text: '', busy: false}; open('viva'); },
   newssay: i => { const s = newsToday().stories[+i]; say(s.h + '. ' + s.sum + ' ' + s.why); },
   labopen: k => { LAB = {k, busy: false}; open('lab'); },
   labgo: a => labGo(a),
