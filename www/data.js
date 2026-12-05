@@ -465,3 +465,92 @@ FF.currentAffairs = [
 "Why is inflation hard to control, and who is hurt most by it?",
 "What is the case for and against more public-private partnerships in infrastructure?"
 ];
+
+/* Daily Speaking: a step-by-step fluency path. One step per day, easy to hard.
+   Each stage: name, what it trains, speaking time (s), prep time (s), min words, useful phrases, steps [title, guide questions]. */
+FF.daily = [
+{n: 'About me', d: 'Easy, familiar topics. Just talk. Do not worry about big words.', limit: 60, prep: 0, min: 40,
+ ph: ['My name is… and I’m from…', 'At the moment I’m studying…', 'In my free time, I usually…', 'One thing I really like is…', 'The reason is that…'],
+ s: [
+  ['Introduce yourself', ['What is your name and where are you from?', 'What do you study, and where?', 'What do you like to do?', 'Say one interesting fact about you.']],
+  ['Your family', ['Who is in your family?', 'Who are you closest to, and why?', 'What do you usually do together?']],
+  ['Your hobbies', ['What do you do in your free time?', 'When and how did you start?', 'Why do you enjoy it?']],
+  ['Your daily routine', ['What time do you wake up?', 'What do you do in the morning, afternoon and evening?', 'Which part of the day do you like most?']],
+  ['Your home', ['Do you live in a house or a flat?', 'Describe your room.', 'What do you like or dislike about your home?']],
+  ['Your favourite food', ['What is your favourite food?', 'Who cooks it best?', 'When do you usually eat it?']],
+  ['Your best friend', ['Who is your best friend?', 'How did you meet?', 'What do you do together?']],
+  ['Your hometown', ['Where did you grow up?', 'What is it famous for?', 'What do you miss about it, or love about it?']],
+  ['Your studies', ['What is your subject?', 'Why did you choose it?', 'What is easy and what is hard about it?']],
+  ['A perfect weekend', ['What do you usually do on Friday and Saturday?', 'What would your perfect weekend look like?', 'Who would you spend it with?']]
+ ]},
+{n: 'Everyday life', d: 'Talk about normal life in Dhaka. Give small details and examples.', limit: 75, prep: 0, min: 55,
+ ph: ['Usually, I…', 'For example,…', 'The thing is,…', 'Most of the time…', 'To be honest,…'],
+ s: [
+  ['Getting around Dhaka', ['How do you travel to university?', 'How long does it take?', 'What do you do while you travel?']],
+  ['Shopping for things you need', ['Where do you buy clothes or daily things?', 'Do you prefer markets, shops or online? Why?', 'Do you bargain? How?']],
+  ['Weather and seasons', ['What is your favourite season in Bangladesh?', 'What do you do on rainy days?', 'How does the heat change your day?']],
+  ['Cooking at home', ['Can you cook? What?', 'Explain how to make one simple dish.', 'Who taught you?']],
+  ['Your phone', ['Which apps do you use most?', 'How many hours do you spend on your phone?', 'Could you live one day without it?']],
+  ['Music you like', ['What music do you listen to?', 'When do you listen to it?', 'Is there a song that reminds you of something?']],
+  ['Eid or Pohela Boishakh', ['How do you celebrate it?', 'What do you eat and wear?', 'What is your favourite memory of it?']],
+  ['Sleep and rest', ['When do you go to bed?', 'Do you sleep well? Why or why not?', 'How do you relax after a long day?']],
+  ['Clothes and style', ['What do you usually wear?', 'What do you wear to a wedding?', 'Do you follow fashion?']],
+  ['Films and dramas', ['What do you like to watch?', 'Tell me about one you watched recently.', 'Do you watch alone or with others?']]
+ ]},
+{n: 'Stories', d: 'Tell what happened in the past. Use past tense: went, saw, felt. Beginning, middle, end.', limit: 90, prep: 15, min: 70,
+ ph: ['It happened when I was…', 'At first,…', 'Then / After that,…', 'Suddenly,…', 'In the end,…', 'Looking back, I feel…'],
+ s: [
+  ['A trip you remember', ['Where did you go, and with whom?', 'What happened there?', 'Why do you remember it?']],
+  ['A happy childhood memory', ['How old were you?', 'What happened?', 'Why was it special?']],
+  ['A funny mistake you made', ['What did you do wrong?', 'How did people react?', 'What did you learn?']],
+  ['A time you helped someone', ['Who did you help?', 'What was the problem?', 'How did you feel after?']],
+  ['Your first day at university', ['How did you feel that morning?', 'Who did you meet?', 'What surprised you?']],
+  ['A time you got lost', ['Where were you?', 'What did you do?', 'How did you find your way?']],
+  ['A teacher you remember', ['Who was this teacher?', 'What did they teach you?', 'Why do you still remember them?']],
+  ['A gift you received', ['What was it and who gave it?', 'What was the occasion?', 'Do you still have it?']],
+  ['A difficult day', ['What went wrong?', 'How did you handle it?', 'What would you do differently now?']],
+  ['A time you were very proud', ['What did you do?', 'Who was there?', 'Why did it matter to you?']]
+ ]},
+{n: 'Describe and compare', d: 'Describe people, places and plans. Compare two things. Use “more… than”, “while”, “whereas”.', limit: 105, prep: 20, min: 85,
+ ph: ['It looks like…', 'Compared to…, …is much…', 'One big difference is…', 'Both… and…', 'In the future, I’m planning to…', 'I’d love to…'],
+ s: [
+  ['Your plans for the next 5 years', ['What do you want to do after your degree?', 'What steps will you take?', 'What could stop you?']],
+  ['Your dream job', ['What is it?', 'What would a normal day look like?', 'Why does it suit you?']],
+  ['City life vs village life', ['What is good about each?', 'Which do you prefer and why?', 'Where would you raise children?']],
+  ['A place you love', ['Where is it?', 'What does it look and sound like?', 'Why do you go there?']],
+  ['A person you admire', ['Who is this person?', 'What have they done?', 'What can you learn from them?']],
+  ['Dhaka then and now', ['How has your area changed in 10 years?', 'What is better now?', 'What is worse?']],
+  ['A skill you want to learn', ['What skill?', 'How will you learn it?', 'How will it help you?']],
+  ['Your ideal holiday', ['Where would you go?', 'What would you do each day?', 'Who would you take?']],
+  ['Studying alone vs in a group', ['How do you study best?', 'What are the good and bad sides of each?', 'Which works for exams?']],
+  ['Old friends vs new friends', ['Are your school friends still close?', 'How are university friends different?', 'What makes a friendship last?']]
+ ]},
+{n: 'Opinions', d: 'Give your opinion with reasons and an example. This is IELTS Part 3 style, but on everyday issues.', limit: 120, prep: 30, min: 100,
+ ph: ['In my opinion,…', 'The main reason is…', 'For instance, in Bangladesh…', 'On the other hand,…', 'Some people think…, but…', 'Overall, I believe…'],
+ s: [
+  ['Is social media good for students?', ['Give your opinion.', 'Give two reasons.', 'Give a real example.', 'What is the other side?']],
+  ['Online classes or classroom classes?', ['Which is better and why?', 'What did you learn from online classes?', 'What about students in villages?']],
+  ['Should students work part-time?', ['Your opinion?', 'Good sides and bad sides?', 'What would you advise a first-year student?']],
+  ['The best way to learn English', ['What works best for you?', 'Why do many people find speaking hard?', 'What should schools change?']],
+  ['Books or videos for learning?', ['Which do you prefer?', 'Why?', 'Will people stop reading books?']],
+  ['Should private cars be limited in Dhaka?', ['Your opinion?', 'What would happen to traffic?', 'What is a better solution?']],
+  ['Is fast food a problem?', ['Why do young people eat it?', 'Is it harmful?', 'What should families do?']],
+  ['Should every child learn to swim?', ['Why does this matter in Bangladesh?', 'Who should teach it?', 'What stops children learning?']],
+  ['Are exams the best way to judge students?', ['Your opinion?', 'What are the problems with exams?', 'What other way could work?']],
+  ['Is it better to live with family or alone?', ['What are the good sides of each?', 'What is common in Bangladesh, and why?', 'What would you choose?']]
+ ]},
+{n: 'Prepared talks', d: 'Harder topics. Use the prep time to plan: problem, causes, effects, solution. This builds toward the IELTS long turn and the IBA viva.', limit: 150, prep: 60, min: 130,
+ ph: ['Let me start with…', 'There are two main causes. Firstly,… Secondly,…', 'As a result,…', 'One practical solution would be…', 'To sum up,…'],
+ s: [
+  ['Traffic in Dhaka: causes and solutions', ['Why is traffic so bad?', 'How does it affect people?', 'What two solutions would work?']],
+  ['Floods and climate change in Bangladesh', ['What is happening?', 'Who suffers most?', 'What can government and people do?']],
+  ['Why I want to do an MBA', ['What do you want to learn?', 'Why now, after your degree?', 'How will it help your career?']],
+  ['A time you led a team', ['What was the task?', 'What problem came up?', 'What did you do as leader, and what was the result?']],
+  ['Will AI take away jobs?', ['Which jobs could change?', 'Which new jobs could appear?', 'How should students prepare?']],
+  ['Women at work in Bangladesh', ['How has it changed?', 'What problems still exist?', 'What would help most?']],
+  ['Plastic pollution', ['Where do you see it?', 'Why is it hard to stop?', 'What should be done?']],
+  ['Tourism in Bangladesh', ['What can tourists see here?', 'Why do few foreigners come?', 'How could we attract more?']],
+  ['A small business you would start', ['What would you sell or offer?', 'Who are your customers?', 'What is the biggest risk?']],
+  ['Balancing study, family and career', ['What pressures do young people face?', 'How do you manage your time?', 'What advice would you give?']]
+ ]}
+];

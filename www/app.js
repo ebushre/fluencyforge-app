@@ -15,7 +15,7 @@ const LV = [0, 250, 600, 1050, 1600, 2300, 3100, 4000, 5100, 6400];
 const LVN = ['Warm-up', 'Steady', 'Clear', 'Confident', 'Fluent', 'Articulate', 'Persuasive', 'Band 7 zone', 'Band 8 zone', 'Viva ready'];
 const MIS = [
   {k: 'words', t: 'Word review', d: 'Review 8+ words or finish a word game', go: 'words'},
-  {k: 'speak', t: 'Speak and get feedback', d: 'Any IELTS part, drill or viva answer', go: 'speak'},
+  {k: 'speak', t: 'Daily speaking task', d: 'Any speaking task also counts', go: 'speak'},
   {k: 'sound', t: 'Sound like English', d: 'Shadow 3 lines or a pronunciation round', go: 'sound'},
   {k: 'iba', t: 'IBA sprint', d: 'Finish one IBA question set', go: 'iba'},
   {k: 'skill', t: 'Skill of the day', d: '', go: 'skill'}
@@ -23,7 +23,7 @@ const MIS = [
 const SKILL_ROT = [['grammar', 'Grammar fixes round'], ['listening', 'One listening track'], ['reading', 'One reading passage'], ['writing', 'Write and check one answer'], ['grammar', 'Grammar fixes round'], ['listening', 'One listening track'], ['reading', 'One reading passage']];
 const skillToday = () => SKILL_ROT[new Date().getDay()];
 const INT = [0, 1, 2, 4, 8, 16];
-const DEF = () => ({v: 1, xp: 0, level: 1, streak: 0, streakDay: null, days: {}, srs: {}, newDay: {d: '', n: 0}, stats: {}, log: [], target: '8.0', extra: {}, savedAt: 0, rate: 1});
+const DEF = () => ({v: 1, xp: 0, level: 1, streak: 0, streakDay: null, days: {}, srs: {}, newDay: {d: '', n: 0}, stats: {}, log: [], target: '8.0', extra: {}, savedAt: 0, rate: 1, ds: {i: 0, d: '', ai: null}});
 let S = DEF();
 try { const raw = localStorage.getItem('ff-state'); if (raw) S = Object.assign(DEF(), JSON.parse(raw)); } catch (e) {}
 const tierOf = l => l >= 7 ? 3 : l >= 4 ? 2 : 1;
@@ -234,7 +234,7 @@ SCR.today = () => {
   return `<div class="card"><div class="hero">${barnaby(84)}<div><h1>Hi Shreya! Today's missions</h1><p class="mut" style="margin:6px 0 0">Complete 3 to keep your streak. All 5 earns a 100 XP bonus.</p></div></div></div>
   ${canLevel() ? `<div class="card" style="border-color:var(--sun);background:var(--sunl)"><h3>Level-up challenge ready</h3><p>You have enough XP for Level ${S.level + 1} (${LVN[S.level]}). Score 7/10 on harder mixed questions to unlock it.</p><button class="btn" data-act="levelup">Take the challenge</button></div>` : ''}
   <div class="card"><div style="display:flex;gap:16px;align-items:center;margin-bottom:6px"><svg class="ring" viewBox="0 0 84 84"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--g)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - done / 5)}" transform="rotate(-90 42 42)"/><text x="42" y="48" text-anchor="middle" font-family="Sora" font-weight="800" font-size="18" fill="currentColor">${done}/5</text></svg><div><h2>Missions</h2><div class="mut small">${d.xp} XP earned today · ${S.xp} total</div></div></div>
-  ${MIS.map(m => `<div class="mission"><span class="tick${d.m[m.k] ? ' done' : ''}">${d.m[m.k] ? '✓' : ''}</span><div class="t"><b>${esc(m.k === 'skill' ? 'Skill of the day: ' + sk[1] : m.t)}</b><span class="small mut">${esc(m.d || 'Changes every day')}</span></div><button class="btn ${d.m[m.k] ? 'ghost' : 'alt'}" data-act="mis" data-arg="${m.k}">${d.m[m.k] ? 'Again' : 'Start'}</button></div>`).join('')}
+  ${MIS.map(m => `<div class="mission"><span class="tick${d.m[m.k] ? ' done' : ''}">${d.m[m.k] ? '✓' : ''}</span><div class="t"><b>${esc(m.k === 'skill' ? 'Skill of the day: ' + sk[1] : m.t)}</b><span class="small mut">${esc(m.k === 'speak' ? dsLabel() : m.d || 'Changes every day')}</span></div><button class="btn ${d.m[m.k] ? 'ghost' : 'alt'}" data-act="mis" data-arg="${m.k}">${d.m[m.k] ? 'Again' : 'Start'}</button></div>`).join('')}
   </div>
   ${freshCard()}
   <div class="card"><div class="sec-h" style="margin-top:0"><h3>Your barrier focus</h3><span class="pill red">${esc(focus[1])}</span></div><p>${esc(focus[2])}</p><button class="btn" data-act="drill" data-arg="${focus[0]}">Start ${esc(focus[1])}</button></div>
@@ -314,6 +314,8 @@ SCR.usewordAfter = () => { const ta = $('#ans'); ta.addEventListener('input', ()
 
 /* ================= SPEAK ================= */
 SCR.speak = () => `<div class="card"><div class="hero">${barnaby(80)}<div><h1>Speak with Barnaby</h1><p class="mut" style="margin:6px 0 0">Real IELTS parts plus drills that break your spoken barriers: freezing, translating in your head, fillers and long pauses.</p></div></div></div>
+  <div class="sec-h"><h3>Daily speaking: start here</h3><span class="small mut">Easy to hard, one a day</span></div>
+  <div class="grid">${tile('tab2', 'Day', 'Daily speaking for fluency', dsLabel(), 'daily')}</div>
   <div class="sec-h"><h3>IELTS Speaking</h3><span class="small mut">Target band ${esc(S.target)}</span></div>
   <div class="grid">${tile('ielts', 'P1', 'Part 1: Interview', 'Short answers on familiar topics', 'p1')}${tile('ielts', 'P2', 'Part 2: Long turn', '1 min prep, speak up to 2 min', 'p2')}${tile('ielts', 'P3', 'Part 3: Discussion', 'Abstract questions, longer reasons', 'p3')}</div>
   <div class="sec-h"><h3>Barrier breakers</h3></div>
@@ -323,6 +325,59 @@ SCR.speak = () => `<div class="card"><div class="hero">${barnaby(80)}<div><h1>Sp
   <div class="sec-h"><h3>Interview</h3></div>
   <div class="grid">${tile('viva', 'D', 'Viva with Dean', 'IBA MBA panel practice', '')}</div>`;
 
+/* ================= DAILY SPEAKING ================= */
+const DSL = FF.daily.flatMap((st, si) => st.s.map(x => ({si, t: x[0], qs: x[1]})));
+function dsSync() { if (!S.ds) S.ds = {i: 0, d: '', ai: null}; const D = S.ds; if (D.d && D.d < today()) { D.i++; D.d = ''; save(); } return D; }
+function dsStep(i) { if (i < DSL.length) return DSL[i]; const a = S.ds.ai; return a && a.i === i ? a : null; }
+const dsSiFor = i => i < DSL.length ? DSL[i].si : 3 + (i - DSL.length) % 3;
+function dsLabel() { const D = dsSync(), x = dsStep(D.i); return (D.d === today() ? 'Done today ✓ · ' : '') + 'Day ' + (D.i + 1) + ': ' + (x ? x.t : 'new topic'); }
+function dsDone(i, w, min) {
+  const D = S.ds; if (i !== D.i || D.d) return;
+  if (w < min) { toast('Say at least ' + min + ' words to finish Day ' + (i + 1) + '. Add more and get feedback again.'); return; }
+  D.d = today(); addXP(30); save(); toast('Day ' + (i + 1) + ' done! +30 XP. The next task unlocks tomorrow.');
+}
+async function dsAi(i) {
+  if (!CAP.sample) { toast(NOAI); return null; }
+  const st = FF.daily[dsSiFor(i)]; toast('Writing your new task…');
+  try {
+    for (let k = 0; k < 2; k++) {
+      const r = await ai(`Write ONE new daily speaking task for Shreya, a Bangla-speaking university student in Dhaka who is building everyday spoken-English fluency (later IELTS and the IBA MBA viva). Stage: "${st.n}": ${st.d} Topics should be about real life, people, places, studies, society and Bangladesh. No business, marketing or finance topics. Write in plain words. Random seed ${Math.random().toString(36).slice(2, 8)}.${avoidTxt()}
+Never repeat any of these: ${DSL.map(x => x.t).join('; ')}.
+Return ONLY JSON: {"t":"short task title","qs":["3 or 4 short, simple guide questions"]}`);
+      const t = String(r && r.t || '').trim(), qs = Array.isArray(r && r.qs) ? r.qs.map(String).filter(Boolean).slice(0, 4) : [];
+      if (t && qs.length >= 3 && !H.t.has('d:' + tkey(t))) { markTopic('d:' + tkey(t), t); S.ds.ai = {i, si: dsSiFor(i), t, qs}; save(); return S.ds.ai; }
+    }
+    toast('Could not get a new task. Try again.');
+  } catch (e) { toast(aiErr(e)); }
+  return null;
+}
+function dsPrompt(s, m) {
+  return `You are Prof. Barnaby, a friendly but honest English speaking coach. The learner is Shreya, a Bangla speaker from Dhaka and a university student. She is building everyday spoken fluency first, then IELTS (target ${S.target}) and the IBA MBA viva. This is an everyday fluency task, stage "${s.stage}" of a path that goes from easy to hard.
+Focus on fluency, clear ideas and natural, correct everyday English, not rare words. Find phrases that sound like direct translation from Bangla and fix them. Write all feedback in SIMPLE English.
+Task: ${s.title} / ${(s.lines || []).join(' / ')}
+Transcript (from speech-to-text, so punctuation and some words may be wrong; do NOT judge spelling or punctuation; you cannot judge pronunciation from text):
+"""${(s.text + ' ' + (s.partial || '')).trim().slice(0, 4000)}"""
+Measured: ${m.w} words, ${m.wpm || 'unknown'} words/min, ${m.f} fillers, ${s.pauses} pauses longer than 2.5 seconds.
+Return ONLY JSON:
+{"fc":number,"lr":number,"gra":number,"overall":number,"barrier":"one sentence on her biggest speaking problem in this answer","strengths":"1-2 sentences","fixes":[{"said":"exact phrase she said","better":"natural spoken version","why":"short reason"}],"upgrades":[{"plain":"word or phrase she used","better":"a more natural everyday alternative (not a rare word)"}],"next":"one concrete thing to try next time","model":"a natural model answer to the same task, ${Math.max(80, s.min)}-${Math.max(120, s.min + 40)} words, simple natural spoken English at about IELTS band 7, reusing her own ideas where possible"}
+Bands are calibrated IELTS estimates 0-9 in steps of 0.5; do not inflate. Give 3-5 fixes and 2-3 upgrades.`;
+}
+SCR.daily = () => {
+  const D = dsSync(), c = D.i, doneT = D.d === today(), x = dsStep(c), nowSi = dsSiFor(c);
+  const stat = i => i < c || (i === c && doneT) ? 'done' : i === c ? 'now' : 'lock';
+  const row = (i, t) => { const k = stat(i); return `<div class="mission" style="${k === 'lock' ? 'opacity:.5' : ''}"><span class="tick${k === 'done' ? ' done' : ''}">${k === 'done' ? '✓' : k === 'now' ? '▶' : ''}</span><div class="t"><b>Day ${i + 1}: ${esc(t)}</b><span class="small mut">${k === 'now' ? 'Today’s task' : k === 'done' ? 'Done · practise again any time' : 'Unlocks later'}</span></div>${k === 'lock' ? '' : `<button class="btn ${k === 'now' ? 'alt' : 'ghost'}" data-act="ds" data-arg="${i}">${k === 'now' ? 'Start' : 'Again'}</button>`}</div>`; };
+  let base = 0;
+  const stages = FF.daily.map((st, si) => { const from = base; base += st.s.length; const dn = st.s.filter((_, j) => stat(from + j) === 'done').length;
+    return `<details class="card" ${si === nowSi && c < DSL.length ? 'open' : ''}><summary><b>Stage ${si + 1}: ${esc(st.n)}</b> <span class="small mut">· Days ${from + 1}–${base} · ${dn}/${st.s.length} done · speak ${Math.round(st.limit / 60 * 10) / 10} min</span></summary><p class="small mut">${esc(st.d)}</p>${st.s.map((y, j) => row(from + j, y[0])).join('')}</details>`; }).join('');
+  return `${backBtn()}<div class="card"><div class="hero">${barnaby(70)}<div><h1>Daily speaking</h1><p class="mut" style="margin:6px 0 0">One task a day, from easy to hard. First you talk about yourself, then everyday life, stories, comparisons, opinions and finally prepared talks for IELTS and the IBA viva.</p></div></div></div>
+  <div class="card" style="border-color:var(--g)"><span class="pill">${doneT ? 'Done for today ✓' : 'Today'} · Stage ${nowSi + 1}: ${esc(FF.daily[nowSi].n)}</span>
+  <h2 style="margin-top:10px">Day ${c + 1}: ${esc(x ? x.t : 'A brand-new topic')}</h2>${x ? `<ul>${x.qs.map(q => `<li>${esc(q)}</li>`).join('')}</ul>` : `<p class="mut small">${CAP.sample ? 'You finished the built-in path. Barnaby writes a new task for you each day.' : 'You finished the built-in path. ' + NOAI}</p>`}
+  <div class="btns">${doneT ? `<button class="btn ghost" data-act="ds" data-arg="${c}">Practise again</button><button class="btn alt" data-act="dsnext">Do the next task now</button>` : `<button class="btn alt" data-act="ds" data-arg="${c}">Start Day ${c + 1}</button>`}</div>
+  <p class="small mut">Finish with at least ${FF.daily[nowSi].min} words to complete the day. The next task unlocks tomorrow, or tap “Do the next task now”.</p></div>
+  ${stages}
+  <div class="card"><b>After Day ${DSL.length}</b><p class="small mut">Barnaby writes a new task every day at the harder stages and never repeats one.</p></div>`;
+};
+
 let SP = null;
 const FILLERS = ['um', 'uh', 'uhm', 'er', 'erm', 'hmm', 'you know', 'i mean', 'basically', 'actually', 'sort of', 'kind of', 'like i said'];
 function fillerCount(t) { const l = ' ' + t.toLowerCase().replace(/[.,!?]/g, m => ' ' + m + ' ') + ' '; let n = 0, found = {}; FILLERS.forEach(f => { const m = l.match(new RegExp('\\s' + f.replace(/ /g, '\\s+') + '(?=\\s)', 'g')); if (m) { n += m.length; found[f] = m.length; } }); const lk = l.match(/[,]\s+like\s/g); if (lk) { n += lk.length; found['like (filler)'] = lk.length; } return {n, found}; }
@@ -330,26 +385,27 @@ function newSpeak(cfg) { SP = Object.assign({text: '', partial: '', phase: 'read
 function spMetrics() { const t = SP.text + ' ' + (SP.partial || ''); const w = wc(t); const secs = SP.phase === 'speaking' || SP.phase === 'done' ? SP.secs : 0; const f = fillerCount(t); return {w, secs, wpm: secs > 10 ? Math.round(w / (secs / 60)) : 0, f: f.n, found: f.found}; }
 SCR.session = () => {
   const s = SP, m = spMetrics();
-  const timerTxt = s.phase === 'prep' ? fmt(s.prep - s.secs) : s.phase === 'speaking' ? fmt(s.limit ? s.limit - s.secs : s.secs) : s.limit ? fmt(s.limit) : '0:00';
+  const timerTxt = s.phase === 'prep' ? fmt(s.prep - s.secs) : s.phase === 'speaking' ? fmt(s.limit && !s.soft ? s.limit - s.secs : s.secs) : s.limit ? fmt(s.limit) : '0:00';
   const phaseTxt = s.phase === 'prep' ? 'Preparation: make notes, not sentences' : s.phase === 'speaking' ? 'Speaking: keep going' : s.phase === 'done' ? (s.limit && s.secs >= s.limit ? 'Time is up' : 'Finished') : 'Ready';
   return `${backBtn()}<div class="card"><span class="pill">${esc(s.tag)}</span><h2 style="margin-top:10px">${esc(s.title)}</h2>
-  ${s.lines ? `<ul>${s.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${s.note ? `<p class="small mut">${esc(s.note)}</p>` : ''}
+  ${s.lines ? `<ul>${s.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${s.note ? `<p class="small mut">${esc(s.note)}</p>` : ''}${s.phrases ? `<div class="explain small"><b>Useful phrases:</b> ${s.phrases.map(esc).join(' · ')}</div>` : ''}
   ${s.ask ? `<button class="btn ghost" data-act="spsay">Hear the question</button>` : ''}
   <div style="display:flex;align-items:center;gap:14px;margin-top:14px;flex-wrap:wrap"><div><div class="timer" id="tmr">${timerTxt}</div><div class="small mut" id="phase">${phaseTxt}</div></div>
-  <div class="btns" style="margin:0">${s.phase === 'ready' || s.phase === 'done' ? (s.prep ? '<button class="btn" data-act="spprep">Start 1-min prep</button>' : '') + '<button class="btn alt" data-act="spgo">Start speaking</button>' : s.phase === 'prep' ? '<button class="btn" data-act="spgo">Skip prep, speak now</button>' : '<button class="btn ghost" data-act="spstop">Stop timer</button>'}</div></div></div>
+  <div class="btns" style="margin:0">${s.phase === 'ready' || s.phase === 'done' ? (s.prep ? `<button class="btn" data-act="spprep">Start ${s.prep >= 60 ? '1-min' : s.prep + '-sec'} prep</button>` : '') + '<button class="btn alt" data-act="spgo">Start speaking</button>' : s.phase === 'prep' ? '<button class="btn" data-act="spgo">Skip prep, speak now</button>' : '<button class="btn ghost" data-act="spstop">Stop timer</button>'}</div></div></div>
   <div class="card"><div style="display:flex;gap:12px;align-items:flex-start"><button class="mic${DICT.on ? ' on' : ''}" data-act="spmic" aria-label="Talk">${DICT.on ? 'Stop' : 'Talk'}</button>
   <textarea id="ans" rows="6" placeholder="${CAP.dict ? 'Tap Talk and speak. Your words appear here.' : 'Use your keyboard mic to speak, or type here.'}">${esc(s.text + (s.partial ? ' ' + s.partial : ''))}</textarea></div>
   <div class="stats"><div class="stat"><b id="mw">${m.w}</b><span>words</span></div><div class="stat"><b id="mwpm">${m.wpm || '–'}</b><span>words/min</span></div><div class="stat"><b id="mf">${m.f}</b><span>fillers</span></div><div class="stat"><b id="mp">${s.pauses}</b><span>long pauses</span></div></div>
   ${s.check ? `<div id="chk" class="small">${s.check(s.text)}</div>` : ''}
-  <div class="btns"><button class="btn" data-act="spfb" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Barnaby is listening back…' : CAP.sample ? 'Get band feedback' : 'Finish and review'}</button>${s.model ? '<button class="btn ghost" data-act="spmodel">Show a model answer</button>' : ''}<button class="btn ghost" data-act="spnew">New prompt</button>${s.kind && CAP.sample ? '<button class="btn alt" data-act="spai">Brand-new AI topic</button>' : ''}</div>
+  <div class="btns"><button class="btn" data-act="spfb" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Barnaby is listening back…' : CAP.sample ? (s.ds != null ? 'Get feedback' : 'Get band feedback') : 'Finish and review'}</button>${s.model ? '<button class="btn ghost" data-act="spmodel">Show a model answer</button>' : ''}${s.ds != null ? '<button class="btn ghost" data-act="tab2" data-arg="daily">See my path</button>' : '<button class="btn ghost" data-act="spnew">New prompt</button>'}${s.kind && CAP.sample ? '<button class="btn alt" data-act="spai">Brand-new AI topic</button>' : ''}</div>
   <div id="fb">${s.fb}</div></div>`;
 };
 function spTick() {
   const s = SP; if (!s || (s.phase !== 'prep' && s.phase !== 'speaking')) return;
   s.secs++;
   if (s.phase === 'prep' && s.secs >= s.prep) { s.phase = 'speaking'; s.secs = 0; toast('Prep over. Start speaking now.'); render(); return; }
-  if (s.phase === 'speaking' && s.limit && s.secs >= s.limit) { s.phase = 'done'; s.secs = s.limit; if (DICT.on && CAP.dict) CAP.dict.stop().catch(() => {}); toast('Time! Now get your feedback.'); render(); return; }
-  const el = $('#tmr'); if (el) el.textContent = s.phase === 'prep' ? fmt(s.prep - s.secs) : fmt(s.limit ? s.limit - s.secs : s.secs);
+  if (s.phase === 'speaking' && s.limit && s.soft && s.secs === s.limit) toast('Target time reached. Finish your point, then tap Get feedback.');
+  if (s.phase === 'speaking' && s.limit && !s.soft && s.secs >= s.limit) { s.phase = 'done'; s.secs = s.limit; if (DICT.on && CAP.dict) CAP.dict.stop().catch(() => {}); toast('Time! Now get your feedback.'); render(); return; }
+  const el = $('#tmr'); if (el) el.textContent = s.phase === 'prep' ? fmt(s.prep - s.secs) : fmt(s.limit && !s.soft ? s.limit - s.secs : s.secs);
   liveStats();
 }
 function liveStats() { const m = spMetrics(); const set = (id, v) => { const e = $(id); if (e) e.textContent = v; }; set('#mw', m.w); set('#mwpm', m.wpm || '–'); set('#mf', m.f); set('#mp', SP.pauses); const c = $('#chk'); if (c && SP.check) c.innerHTML = SP.check(SP.text + ' ' + (SP.partial || '')); }
@@ -371,10 +427,11 @@ async function speakFeedback() {
   if (s.phase === 'speaking') s.phase = 'done';
   const secs = s.secs || Math.round(m.w / 2.2);
   if (!s.logged) { s.logged = S.log.length + 1; S.log.push({d: today(), k: s.tag, w: m.w, s: secs, wpm: secs > 10 ? Math.round(m.w / (secs / 60)) : 0, f: m.f, p: s.pauses, b: null}); addXP(Math.min(60, 10 + m.w / 4)); if (m.w >= (s.limit && s.limit <= 45 ? 15 : 40)) mission(s.mis || 'speak'); else toast('Speak at least 40 words to complete the mission'); }
+  if (s.ds != null) dsDone(s.ds, m.w, s.min || 40);
   const metr = `<div class="fb"><b>Your numbers.</b> ${m.w} words${m.wpm ? ', ' + m.wpm + ' words per minute (natural range is about 120–160)' : ''}, ${m.f} filler${m.f === 1 ? '' : 's'}${Object.keys(m.found).length ? ' (' + Object.entries(m.found).map(([k, v]) => esc(k) + ' ×' + v).join(', ') + ')' : ''}, ${s.pauses} long pause${s.pauses === 1 ? '' : 's'}${s.longest ? ' (longest ' + s.longest.toFixed(1) + ' s)' : ''}.</div>`;
   if (!CAP.sample) { s.fb = metr + `<div class="fb"><b>Self-check</b><ul><li>Did you answer the question in your first sentence?</li><li>Did you give a reason and a real example?</li><li>Did you use at least 2 linking phrases (however, as a result, for instance)?</li><li>Did you use 2–3 less common words from your word list?</li><li>When you got stuck, did you use an anchor phrase instead of going silent?</li></ul></div>`; save(); render(); return; }
   s.busy = true; s.fb = metr; render();
-  const prompt = `You are Prof. Barnaby, a strict but kind IELTS Speaking examiner and fluency coach. The learner is a Bangla speaker from Dhaka, an upper-intermediate university student aiming for IELTS band ${S.target} and the IBA (Dhaka University) MBA viva. She wants honest, demanding feedback in SIMPLE English (no elementary teaching, but plain words).
+  const prompt = s.ds != null ? dsPrompt(s, m) : `You are Prof. Barnaby, a strict but kind IELTS Speaking examiner and fluency coach. The learner is a Bangla speaker from Dhaka, an upper-intermediate university student aiming for IELTS band ${S.target} and the IBA (Dhaka University) MBA viva. She wants honest, demanding feedback in SIMPLE English (no elementary teaching, but plain words).
 Task type: ${s.tag}. Prompt: ${s.title}${s.lines ? ' / ' + s.lines.join(' / ') : ''}${s.extra ? '\nDrill rule: ' + s.extra : ''}
 Transcript (from speech-to-text, so punctuation and some words may be wrong; do NOT judge spelling or punctuation; you cannot judge pronunciation from text):
 """${(s.text + ' ' + (s.partial || '')).trim().slice(0, 4000)}"""
@@ -389,7 +446,8 @@ Bands are 0-9 in steps of 0.5. Give 3-5 fixes and 2-4 upgrades.`;
     <p><b>Biggest barrier:</b> ${esc(r.barrier)}</p><p><b>Strengths:</b> ${esc(r.strengths)}</p></div>
     ${(r.fixes || []).length ? '<h3>Fix these</h3>' + r.fixes.map(f => `<div class="fix"><s>${esc(f.said)}</s><br><b>${esc(f.better)}</b><div class="small mut">${esc(f.why)}</div></div>`).join('') : ''}
     ${(r.upgrades || []).length ? '<h3 style="margin-top:12px">Word upgrades</h3>' + r.upgrades.map(u => `<div class="fix">${esc(u.plain)} → <b>${esc(u.better)}</b></div>`).join('') : ''}
-    <div class="explain"><b>Next answer:</b> ${esc(r.next)}</div>`;
+    <div class="explain"><b>Next answer:</b> ${esc(r.next)}</div>${r.model ? `<div class="explain"><b>How a fluent speaker might say it:</b><p>${esc(r.model)}</p><button class="btn ghost" data-act="spsaymodel">Listen</button></div>` : ''}`;
+    if (r.model) s.modelText = String(r.model);
   } catch (e) { s.fb = metr + `<p class="small mut">${esc(aiErr(e))}</p>`; }
   s.busy = false; render();
 }
@@ -630,7 +688,10 @@ function clean(k, o) {
   if (k === 'taboo' && S_(o.w) && A(o.banned, 3).length >= 2) it = {w: S_(o.w), banned: A(o.banned, 3)};
   return it && !H.t.has(KEY(k, it)) ? it : null;
 }
-const theme = () => THEMES[dayNum() % THEMES.length];
+const THEMES1 = ['family', 'friends', 'food and cooking', 'hobbies and free time', 'home and neighbourhood', 'weather and seasons', 'daily routine', 'music', 'films and TV', 'sport and games', 'festivals and celebrations', 'travel and holidays', 'studies and university', 'transport', 'phones and apps', 'childhood', 'animals and pets', 'clothes', 'parks and nature', 'books and stories', 'photos and memories', 'gifts', 'sleep and rest', 'teachers', 'weekends'];
+const THEMES2 = ['education', 'health and lifestyle', 'cities and urban life', 'technology', 'environment and climate', 'work and careers', 'travel and tourism', 'media and news', 'culture and traditions', 'languages', 'friendship', 'communication', 'volunteering and community', 'water and rivers', 'sport and fitness', 'art and creativity', 'housing and homes', 'personal growth', 'happiness and wellbeing', 'disasters and resilience', 'history and heritage', 'science and discovery', 'nature and wildlife', 'money and spending'];
+const theme = () => { const L = [THEMES1, THEMES2, THEMES][T() - 1]; return L[dayNum() % L.length]; };
+const levelGuide = () => ['', 'Keep topics simple and familiar, like real IELTS Part 1 and easy Part 2 topics: everyday life, people, places, objects and personal experiences. Write the questions in plain words. Do NOT use business, marketing, economics, consumer or finance topics.', 'Use common IELTS topics of medium difficulty (education, health, cities, technology, environment, work). Write questions in clear, plain English. Avoid business and marketing topics unless the theme is about them.', 'Use challenging, abstract IELTS Part 3 angles and IBA viva-level issues, in clear English.'][T()];
 const avoidTxt = () => { const r = recentTitles(); return r.length ? '\nNever reuse or closely paraphrase any of these earlier topics:\n- ' + r.join('\n- ') : ''; };
 function fresh(kind) {
   const D = S.daily;
@@ -648,15 +709,15 @@ let prepping = false;
 async function prepDaily() {
   const d = today();
   if (prepping) return;
-  if (!S.daily || S.daily.d !== d) S.daily = {d, theme: theme(), pack: null, used: {}, status: 'pending', words: 0};
+  if (!S.daily || S.daily.d !== d || S.daily.v !== 2) S.daily = {v: 2, d, theme: theme(), pack: null, used: {}, status: 'pending', words: S.daily && S.daily.d === d ? S.daily.words || 0 : 0};
   const needWords = () => Math.max(0, Math.min(6 - (S.daily.words || 0), 6 - unlockedWords().filter(w => !S.srs[w.w]).length));
   if (S.daily.status === 'ok' && !needWords()) return;
   if (!CAP.sample) { S.daily.status = 'offline'; save(); if (cur.tab === 'today' && !cur.scr) render(); return; }
   prepping = true; const hadPack = S.daily.status === 'ok'; if (!hadPack) { S.daily.status = 'pending'; if (cur.tab === 'today' && !cur.scr) render(); }
   let okPack = hadPack;
   if (!hadPack) try {
-    const lvl = ['', 'upper-intermediate (B2+)', 'advanced (C1)', 'very advanced (C2)'][T()];
-    const r = await ai(`You write daily speaking practice for Shreya, a Bangla-speaking university student in Dhaka preparing for IELTS (target band ${S.target}) and the IBA (Dhaka University) MBA viva. Her level is ${lvl}. Today's theme: "${S.daily.theme}". Make every item fresh, specific and different in angle from typical textbook topics. Where natural, include a Bangladesh or Dhaka angle (not in every item).${avoidTxt()}
+    const lvl = ['', 'intermediate to upper-intermediate (B1+/B2)', 'upper-intermediate to advanced (B2+/C1)', 'advanced (C1+)'][T()];
+    const r = await ai(`You write daily speaking practice for Shreya, a Bangla-speaking university student in Dhaka preparing for IELTS (target band ${S.target}) and the IBA (Dhaka University) MBA viva. Her level is ${lvl}. Today's theme: "${S.daily.theme}". ${levelGuide()} Make every item new and specific. Where natural, include a Bangladesh or Dhaka angle (not in every item).${avoidTxt()}
 Return ONLY JSON: {"p1":${SCHEMA.p1},"p2":${SCHEMA.p2},"quick":["three different debatable opinion questions"],"viva":"one IBA MBA viva question on the theme or on business/economy","taboo":${SCHEMA.taboo}}`);
     const p = {};
     const p1 = clean('p1', r.p1); if (p1) { p.p1 = p1; markTopic(KEY('p1', p1), p1.topic); }
@@ -693,7 +754,7 @@ async function aiOne(kind) {
   try {
     let it = null;
     for (let i = 0; i < 2 && !it; i++) {
-      const r = await ai(`Write ONE new ${kind === 'p1' ? 'IELTS Speaking Part 1 topic' : kind === 'p2' || kind === 'p3' ? 'IELTS Speaking Part 2 cue card with Part 3 questions' : kind === 'taboo' ? 'word-explaining (circumlocution) drill item' : kind === 'viva' ? 'IBA MBA viva question' : 'opinion question for 30-60 second spoken answers'} for an advanced Bangla-speaking learner (IELTS target ${S.target}, IBA MBA). Pick an unusual, specific angle; random seed ${Math.random().toString(36).slice(2, 8)}.${avoidTxt()}
+      const r = await ai(`Write ONE new ${kind === 'p1' ? 'IELTS Speaking Part 1 topic' : kind === 'p2' || kind === 'p3' ? 'IELTS Speaking Part 2 cue card with Part 3 questions' : kind === 'taboo' ? 'word-explaining (circumlocution) drill item' : kind === 'viva' ? 'IBA MBA viva question' : 'opinion question for 30-60 second spoken answers'} for a Bangla-speaking learner in Dhaka (IELTS target ${S.target}, IBA MBA). ${levelGuide()} Make it new and specific; random seed ${Math.random().toString(36).slice(2, 8)}.${avoidTxt()}
 Return ONLY JSON: ${SCHEMA[kind]}`);
       it = clean(kind, r);
     }
@@ -706,7 +767,7 @@ Return ONLY JSON: ${SCHEMA[kind]}`);
 /* ================= actions ================= */
 const ACT = {
   tab: a => go(a), tab2: a => open(a),
-  mis: k => { if (k === 'words') return ACT.review(); if (k === 'speak') return ACT.ielts(pick(['p1', 'p2', 'p3'])); if (k === 'sound') { SH = null; return open('shadow'); } if (k === 'iba') return ACT.iq(pick(['english', 'math', 'analytical'])); const s = skillToday()[0]; if (s === 'grammar') return ACT.gram(); if (s === 'listening') return ACT.listen(pick(byTier(FF.listening, 'tier')).id); if (s === 'reading') return ACT.read(pick(byTier(FF.passages, 'tier')).id); return ACT.write(String(FF.writing.indexOf(pick(byTier(FF.writing, 'tier'))))); },
+  mis: k => { if (k === 'words') return ACT.review(); if (k === 'speak') { const D = dsSync(); return D.d === today() ? open('daily') : ACT.ds(String(D.i)); } if (k === 'sound') { SH = null; return open('shadow'); } if (k === 'iba') return ACT.iq(pick(['english', 'math', 'analytical'])); const s = skillToday()[0]; if (s === 'grammar') return ACT.gram(); if (s === 'listening') return ACT.listen(pick(byTier(FF.listening, 'tier')).id); if (s === 'reading') return ACT.read(pick(byTier(FF.passages, 'tier')).id); return ACT.write(String(FF.writing.indexOf(pick(byTier(FF.writing, 'tier'))))); },
   levelup: () => { const t = tierOf(S.level + 1); const old = S.level; S.level = S.level + 1; const items = shuffle([...G.syn().slice(0, 3), ...G.gap().slice(0, 2), ...ibaItems(FF.ibaEng, 3, a => a[4] === t || a[4] === t - 1), ...ibaItems(FF.math, 2)]).slice(0, 10); S.level = old; startQuiz({title: 'Level-up challenge', items, levelUp: true, area: 'level'}); },
   vq: k => startQuiz({title: {meaning: 'Meaning match', syn: 'Synonyms', ant: 'Antonyms', gap: 'Fill the gap', analogy: 'Analogies', idiom: 'Idioms', mixed: 'Mixed boss round'}[k], gen: G[k], mission: 'words', area: 'words', onWrong: it => { if (it.word && S.srs[it.word]) { S.srs[it.word].b = 1; S.srs[it.word].due = today(); } }}),
   iq: k => startQuiz({title: {english: 'English sprint', correction: 'Sentence correction', errors: 'Error spotting', completion: 'Sentence completion', analogy: 'Analogies', math: 'Maths sprint', ds: 'Data sufficiency', analytical: 'Analytical', mock: 'Mock test'}[k], gen: IB[k], mission: 'iba', area: ['math', 'ds'].includes(k) ? 'math' : k === 'analytical' ? 'analytical' : 'english', mins: k === 'mock' ? 30 : 0}),
@@ -731,6 +792,9 @@ const ACT = {
   drill: k => newSpeak(Object.assign(makeDrill(k), {mis: 'speak'})),
   caspeak: q => newSpeak({tag: 'Current affairs', title: q, limit: 90, note: 'Opinion → two reasons → a Bangladesh example → a short conclusion.', ask: q, mis: 'speak', gen: () => ({tag: 'Current affairs', title: pick(FF.currentAffairs), limit: 90, ask: '', mis: 'speak'})}),
   spsay: () => say(SP.ask || SP.title),
+  spsaymodel: () => say(SP.modelText || ''),
+  ds: async i => { i = +i; const D = dsSync(); if (i > D.i) return toast('This task unlocks later'); let x = dsStep(i); if (!x) x = await dsAi(i); if (!x) return; const st = FF.daily[x.si]; if (i < DSL.length) markTopic('d:' + tkey(x.t), x.t); newSpeak({tag: 'Daily speaking · Day ' + (i + 1), title: x.t, lines: x.qs, note: st.d + ' Target: about ' + Math.round(st.limit / 60 * 10) / 10 + ' min and ' + st.min + '+ words. Answer the questions in order, like a short talk.', phrases: st.ph, prep: st.prep, limit: st.limit, soft: true, min: st.min, stage: st.n, ask: x.t + '. ' + x.qs.join(' '), mis: 'speak', ds: i}); },
+  dsnext: () => { const D = dsSync(); if (D.d !== today()) return; D.i++; D.d = ''; save(); ACT.ds(String(D.i)); },
   spprep: () => { SP.phase = 'prep'; SP.secs = 0; render(); },
   spgo: () => { SP.phase = 'speaking'; SP.secs = 0; render(); },
   spstop: () => { SP.phase = 'done'; render(); },
